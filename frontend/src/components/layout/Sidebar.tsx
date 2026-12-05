@@ -11,6 +11,7 @@ import {
   UtensilsCrossed
 } from 'lucide-react';
 import { useAuthStore } from '../../store/useAuthStore';
+import BrandLogo from '../brand/BrandLogo';
 
 const Sidebar = () => {
   const { user, logout } = useAuthStore();
@@ -29,13 +30,7 @@ const Sidebar = () => {
     <aside className="w-64 bg-[#1e1e1e] text-white flex flex-col h-screen fixed left-0 top-0 z-50">
       {/* Logo */}
       <div className="p-6 flex items-center gap-3">
-        <div className="w-10 h-10 bg-primary/20 rounded-full flex items-center justify-center text-primary">
-           <UtensilsCrossed size={20} />
-        </div>
-        <div>
-          <h1 className="font-bold text-lg leading-tight">Smart Restaurant</h1>
-          <span className="text-[10px] text-gray-400 font-medium tracking-wider uppercase">Super Admin</span>
-        </div>
+        <BrandLogo size="md" tagline="Super Admin" />
       </div>
 
       {/* Navigation */}

@@ -57,7 +57,7 @@ export async function createMoMoPayment(orderId: string): Promise<MoMoCreateResp
 
   const amount = Math.round(order.totalAmount);
   const requestId = `${orderId}_${Date.now()}`;
-  const orderInfo = `Smart Restaurant - ${order.tableSession?.table?.name || 'Table'} - #${orderId.slice(-6)}`;
+  const orderInfo = `${process.env.APP_NAME || "Tablely"} - ${order.tableSession?.table?.name || 'Table'} - #${orderId.slice(-6)}`;
   const requestType = 'payWithMethod';
   const extraData = Buffer.from(JSON.stringify({ orderId })).toString('base64');
   

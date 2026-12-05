@@ -2,6 +2,26 @@ import { Request, Response } from "express";
 import * as guestService from "./guest.service";
 import * as notificationService from "../notification/notification.service";
 import { logSessionEventAsync } from "../session/session.service";
+import { GuestIdentity, identityFromUser, recordGuestVisit, validateGuestIdentity } from "./guestIdentity";
+
+/**
+ * Who is checking in. Logged-in customers use their account email; everyone else must
+ * provide one (validated before any table session is opened). REQUIRE_GUEST_EMAIL=false disables.
+ */
+const resolveGuestIdentity = async (req: Request): Promise<GuestIdentity | null> => {
+    const fromAccount = identityFromUser(req.user);
+    const guest = req.body?.guest;
+    if (guest?.email) {
+        const identity = await validateGuestIdentity(guest);
+        return fromAccount && fromAccount.email === identity.email ? { ...identity, name: identity.name || fromAccount.name } : identity;
+    }
+    if (fromAccount) return fromAccount;
+    if (process.env.REQUIRE_GUEST_EMAIL === "false") return null;
+    throw Object.assign(new Error("Please enter your email address to get a table."), { status: 400, code: "EMAIL_REQUIRED" });
+};
+
+const sendError = (res: Response, error: any, fallback: string) =>
+    res.status(error.status || 400).json({ message: error.message || fallback, code: error.code });
 
 /**
  * Start a table session (Guest scans QR code)
@@ -12,10 +32,12 @@ export const startSession = async (req: Request, res: Response) => {
         const { tableId, token } = req.body;
 
         if (!tableId || !token) {
-            return res.status(400).json({ error: "Table ID and QR Token are required" });
+            return res.status(400).json({ message: "Table ID and QR Token are required" });
         }
 
+        const identity = await resolveGuestIdentity(req);
         const result = await guestService.startOrGetSession(tableId, token);
+        if (identity) await recordGuestVisit(result.session.id, identity);
 
         const statusCode = result.isNew ? 201 : 200;
         const message = result.isNew ? "Session started successfully" : "Session already exists";
@@ -25,8 +47,8 @@ export const startSession = async (req: Request, res: Response) => {
             message,
         });
     } catch (error: any) {
-        console.error("Error starting session:", error);
-        res.status(400).json({ message: error.message || "Failed to start session" });
+        if (!error.status) console.error("Error starting session:", error);
+        sendError(res, error, "Failed to start session");
     }
 };
 
@@ -217,9 +239,12 @@ export const getPublicTables = async (_req: Request, res: Response) => {
 export const startWalkInSession = async (req: Request, res: Response) => {
     try {
         const { tableId } = req.body || {};
+        const identity = await resolveGuestIdentity(req);
         const result = await guestService.startWalkInSession(tableId);
+        if (identity) await recordGuestVisit(result.session.id, identity);
         res.status(result.isNew ? 201 : 200).json(result);
     } catch (error: any) {
-        res.status(error.status || 500).json({ message: error.message || "Failed to start session" });
+        if (!error.status) console.error("Error starting walk-in:", error);
+        sendError(res, error, "Failed to start session");
     }
 };

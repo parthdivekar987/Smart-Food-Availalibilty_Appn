@@ -58,6 +58,7 @@ enum PaymentMethod {
   VNPAY
   MOMO
   ZALOPAY
+  RAZORPAY
 }
 
 //
@@ -109,6 +110,9 @@ model Table {
   waiterId     String?
   qrSecret     String?  // Secret for signing QR tokens
   qrVersion    Int      @default(1) // Version to invalidate old QR codes
+  /// Admin marked the table as booked (reservation): guests can see it but cannot pick it
+  isReserved   Boolean  @default(false)
+  reservedAt   DateTime?
 
   restaurant   Restaurant @relation(fields: [restaurantId], references: [id])
   waiter       User?      @relation(fields: [waiterId], references: [id])
@@ -127,6 +131,40 @@ model TableSession {
   waiter    User? @relation(fields: [waiterId], references: [id])
   order     Order?
   events    TableSessionEvent[]
+  guests    TableSessionGuest[]
+}
+
+/// A diner identified by email at check-in (QR scan / walk-in). Used for visit history and opted-in offers.
+model GuestContact {
+  id               String    @id @default(uuid())
+  email            String    @unique
+  name             String?
+  /// Explicit consent to receive offers. Only set true by the guest's own tick; cleared via unsubscribe link.
+  marketingOptIn   Boolean   @default(false)
+  optInAt          DateTime?
+  optOutAt         DateTime?
+  /// Secret used in unsubscribe links
+  unsubscribeToken String    @unique @default(uuid())
+  visitCount       Int       @default(0)
+  lastVisitAt      DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  visits           TableSessionGuest[]
+}
+
+/// Which guests sat at which table session
+model TableSessionGuest {
+  id             String   @id @default(uuid())
+  tableSessionId String
+  guestContactId String
+  joinedAt       DateTime @default(now())
+
+  tableSession   TableSession @relation(fields: [tableSessionId], references: [id], onDelete: Cascade)
+  guestContact   GuestContact @relation(fields: [guestContactId], references: [id], onDelete: Cascade)
+
+  @@unique([tableSessionId, guestContactId])
+  @@index([guestContactId])
 }
 
 /// Audit trail of everything that happens during a table session (cart adds, orders,
@@ -279,6 +317,9 @@ model Payment {
   discountType   String?  // 'PERCENTAGE' or 'FIXED'
   finalAmount    Float?
   paidAt         DateTime?
+  /// Online gateway references (e.g. Razorpay order_… / pay_…) for reconciliation and refunds
+  gatewayOrderId   String?  @unique
+  gatewayPaymentId String?
 
   order     Order @relation(fields: [orderId], references: [id])
 }

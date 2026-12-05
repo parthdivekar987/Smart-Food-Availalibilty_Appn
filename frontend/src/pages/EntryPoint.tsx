@@ -1,19 +1,43 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams, useNavigate, Link } from 'react-router-dom';
 import { guestApi, PublicTable } from '../api/guestApi';
 import { getApiErrorMessage } from '../api/axiosClient';
+import GuestCheckInModal from '../components/guest/GuestCheckInModal';
+import { GuestIdentity, useGuestProfileStore } from '../store/useGuestProfileStore';
 import toast from 'react-hot-toast';
 import { useSessionStore } from '../store/useSessionStore';
 import { useAuthStore } from '../store/useAuthStore';
 import {
   QrCode, Utensils, AlertCircle, User, LogOut, Compass, Sparkles, PlayCircle,
   X, Flame, ChevronRight, Clock, ShieldCheck, CheckCircle2, ArrowRight,
-  Smartphone, ChefHat, Eye, Camera, Share2
+  Smartphone, ChefHat, Camera, Share2
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import PhotoHeroShowcase from '../components/hero/PhotoHeroShowcase';
+import MenuDriftWall from '../components/hero/MenuDriftWall';
+import ChefPicksGrid from '../components/hero/ChefPicksGrid';
+import FoldText from '../components/common/FoldText';
 import Restaurant3DFloorPlan from '../components/3d/Restaurant3DFloorPlan';
 import AndroidBottomNav from '../components/mobile/AndroidBottomNav';
+import BrandLogo, { BRAND } from '../components/brand/BrandLogo';
+import { useTablesLive } from '../hooks/useTablesLive';
+
+/** Fold-in text presets: sized by the surrounding Tailwind classes; mouse passing over refolds letters */
+const HEADLINE_FOLD = {
+  trigger: 'mount',
+  hoverRefold: true,
+  fontSize: '1em',
+  fontWeight: 'inherit',
+  style: { lineHeight: 'inherit' },
+} as const;
+const SECTION_FOLD = {
+  trigger: 'scroll',
+  hoverRefold: true,
+  refoldRadius: 110,
+  stagger: 0.03,
+  fontSize: '1em',
+  fontWeight: 'inherit',
+  style: { lineHeight: 'inherit', letterSpacing: '-0.02em' },
+} as const;
 
 const EntryPoint: React.FC = () => {
   const [searchParams] = useSearchParams();
@@ -204,25 +228,102 @@ const EntryPoint: React.FC = () => {
     }
   };
 
-  useEffect(() => {
-    if (tableId) {
-      if (!token) {
-        setError('This QR code is incomplete. Please scan the QR code on your table again.');
-        return;
+  // ── Guest check-in (email first) ─────────────────────────────
+  const authUser = useAuthStore((state) => state.user);
+  const [checkIn, setCheckIn] = useState<{
+    action: (guest: GuestIdentity | null) => Promise<void>;
+    onError: (err: unknown) => void;
+    title?: string;
+    actionLabel?: string;
+    onCancel?: () => void;
+  } | null>(null);
+  const [checkInError, setCheckInError] = useState<string | null>(null);
+
+  /** Errors the guest can fix in the check-in form (missing / invalid / undeliverable email) */
+  const isEmailError = (err: any) => {
+    const data = err?.response?.data;
+    return err?.response?.status === 400 && (data?.code === 'EMAIL_REQUIRED' || /email/i.test(data?.message || ''));
+  };
+
+  /**
+   * Run an action that needs to know who the guest is.
+   * Logged-in accounts are identified by the server; everyone else confirms their email once per visit.
+   */
+  const withGuestIdentity = (
+    action: (guest: GuestIdentity | null) => Promise<void>,
+    opts: { onError: (err: unknown) => void; title?: string; actionLabel?: string; onCancel?: () => void }
+  ) => {
+    const openForm = (message: string | null) => {
+      setCheckInError(message);
+      setCheckIn({ action, ...opts });
+    };
+    const attempt = async (guest: GuestIdentity | null) => {
+      try {
+        await action(guest);
+        setCheckIn(null);
+      } catch (err) {
+        if (isEmailError(err)) openForm(getApiErrorMessage(err));
+        else {
+          setCheckIn(null);
+          opts.onError(err);
+        }
       }
-      setIsLoading(true);
-      guestApi.startSession(tableId, token)
-        .then((res: any) => {
+    };
+    if (authUser?.email) return attempt(null);
+    const profile = useGuestProfileStore.getState();
+    if (profile.hasFreshConfirmation() && profile.email) {
+      return attempt({ email: profile.email, name: profile.name, marketingOptIn: !!profile.marketingOptIn });
+    }
+    openForm(null);
+  };
+
+  const confirmCheckIn = async (guest: GuestIdentity) => {
+    if (!checkIn) return;
+    setCheckInError(null);
+    try {
+      await checkIn.action(guest);
+      setCheckIn(null);
+    } catch (err) {
+      if (isEmailError(err)) setCheckInError(getApiErrorMessage(err));
+      else {
+        const { onError } = checkIn;
+        setCheckIn(null);
+        onError(err);
+      }
+    }
+  };
+
+  const qrStartedRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!tableId) return;
+    if (!token) {
+      setError('This QR code is incomplete. Please scan the QR code on your table again.');
+      return;
+    }
+    const key = `${tableId}|${token}`;
+    if (qrStartedRef.current === key) return; // avoid double start (React strict mode / re-renders)
+    qrStartedRef.current = key;
+    withGuestIdentity(
+      async (guest) => {
+        setIsLoading(true);
+        try {
+          const res: any = await guestApi.startSession(tableId, token, guest);
           const sessionId = res.session?.id || res.id;
           setSession(tableId, sessionId);
           navigate('/menu');
-        })
-        .catch((err) => {
-          setError(getApiErrorMessage(err, 'Invalid or expired QR code. Please scan the latest QR code on your table.'));
-        })
-        .finally(() => setIsLoading(false));
-    }
-  }, [tableId, token, navigate, setSession]);
+        } finally {
+          setIsLoading(false);
+        }
+      },
+      {
+        title: 'Check in to your table',
+        actionLabel: 'Continue to the menu',
+        onCancel: () => navigate('/'),
+        onError: (err) => setError(getApiErrorMessage(err, 'Invalid or expired QR code. Please scan the latest QR code on your table.')),
+      }
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tableId, token]);
 
   const handleLogout = () => {
     triggerHaptic(15);
@@ -231,19 +332,27 @@ const EntryPoint: React.FC = () => {
   };
 
   // Walk-in seating: the backend opens a real session on a free table (or the chosen one)
-  const seatGuest = async (chosenTableId?: string) => {
+  const seatGuest = (chosenTableId?: string) => {
     if (seating) return;
-    setSeating(true);
-    try {
-      const res = await guestApi.startWalkIn(chosenTableId);
-      setSession(res.session.tableId, res.session.id, res.table.name);
-      toast.success(`You're seated at ${res.table.name}`);
-      navigate('/menu');
-    } catch (err) {
-      toast.error(getApiErrorMessage(err, 'Could not seat you right now. Please ask our staff.'));
-    } finally {
-      setSeating(false);
-    }
+    withGuestIdentity(
+      async (guest) => {
+        setSeating(true);
+        try {
+          const res = await guestApi.startWalkIn(chosenTableId, guest);
+          setSession(res.session.tableId, res.session.id, res.table.name);
+          toast.success(`You're seated at ${res.table.name}`);
+          navigate('/menu');
+        } finally {
+          setSeating(false);
+        }
+      },
+      {
+        title: 'Check in to get a table',
+        actionLabel: 'Get my table',
+        onCancel: () => setCheckIn(null),
+        onError: (err) => toast.error(getApiErrorMessage(err, 'Could not seat you right now. Please ask our staff.')),
+      }
+    );
   };
 
   const handleStartDemo = (_tableNum?: string) => {
@@ -253,15 +362,37 @@ const EntryPoint: React.FC = () => {
 
   const handleOpenScanner = () => {
     triggerHaptic(20);
-    setShowScanner(true);
+    withGuestIdentity(
+      async () => {
+        setShowScanner(true);
+      },
+      { title: 'First, your email', actionLabel: 'Continue to scan', onCancel: () => setCheckIn(null), onError: () => setShowScanner(true) }
+    );
   };
+
+  const checkInModal = checkIn && (
+    <GuestCheckInModal
+      title={checkIn.title}
+      actionLabel={checkIn.actionLabel}
+      serverError={checkInError}
+      onConfirm={confirmCheckIn}
+      onCancel={checkIn.onCancel}
+    />
+  );
+
+  const loadFloorTables = useCallback((quiet = false) => {
+    guestApi.getTables()
+      .then((res) => setFloorTables(res.data || []))
+      .catch((err) => { if (!quiet) toast.error(getApiErrorMessage(err, 'Could not load tables')); });
+  }, []);
+
+  // Floor plan stays live while open: a table booked/released by staff updates instantly
+  useTablesLive(() => { if (showFloorModal) loadFloorTables(true); }, showFloorModal ? 20000 : 0);
 
   const handleOpenFloor = () => {
     triggerHaptic(20);
     setShowFloorModal(true);
-    guestApi.getTables()
-      .then((res) => setFloorTables(res.data || []))
-      .catch((err) => toast.error(getApiErrorMessage(err, 'Could not load tables')));
+    loadFloorTables();
   };
 
   // If tableId is in URL, render loading state
@@ -269,13 +400,14 @@ const EntryPoint: React.FC = () => {
     return (
       <div className="min-h-screen bg-[#080a0f] text-white flex items-center justify-center p-6 relative overflow-hidden">
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-amber-600/20 via-transparent to-transparent pointer-events-none" />
+        {checkInModal}
         <div className="text-center relative z-10 max-w-sm w-full">
           {error ? (
             <div className="bg-[#12151f]/95 backdrop-blur-xl border border-red-500/30 p-6 sm:p-8 rounded-3xl shadow-2xl">
               <div className="w-14 h-14 mx-auto mb-4 bg-red-500/20 text-red-400 rounded-full flex items-center justify-center">
                 <AlertCircle size={28} />
               </div>
-              <h2 className="text-lg sm:text-xl font-black text-white mb-2">Connection Error</h2>
+              <h2 className="text-lg sm:text-xl font-black text-white mb-2">Couldn't open your table</h2>
               <p className="text-red-400 text-xs sm:text-sm mb-6">{error}</p>
               <button
                 onClick={() => window.location.reload()}
@@ -301,6 +433,7 @@ const EntryPoint: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-[#080a0f] text-gray-100 flex flex-col relative overflow-x-hidden selection:bg-amber-500 selection:text-black">
+      {checkInModal}
       {/* LUXURY AMBIENT BACKGROUND GLOWS (NON-WHITE ATMOSPHERE) */}
       <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden">
         <div className="absolute -top-32 left-1/2 -translate-x-1/2 w-[600px] sm:w-[800px] h-[500px] bg-gradient-to-b from-amber-600/15 via-orange-600/10 to-transparent rounded-full blur-[120px]" />
@@ -323,22 +456,7 @@ const EntryPoint: React.FC = () => {
           
           {/* Logo & Brand Identity */}
           <Link to="/" className="flex items-center gap-2.5 sm:gap-3 group active:scale-95 transition-transform">
-            <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-gradient-to-tr from-amber-500 via-orange-500 to-amber-600 flex items-center justify-center shadow-lg shadow-orange-500/25">
-              <Utensils size={18} className="text-white sm:w-[22px] sm:h-[22px]" />
-            </div>
-            <div>
-              <div className="flex items-center gap-1.5 sm:gap-2">
-                <span className="text-lg sm:text-xl font-black tracking-tight text-white">
-                  Smart<span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-400 to-orange-500">Food</span>
-                </span>
-                <span className="px-1.5 sm:px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                  3D
-                </span>
-              </div>
-              <p className="text-[9px] sm:text-[10px] text-gray-400 font-medium tracking-wider uppercase hidden sm:block">
-                Interactive Smart Dining
-              </p>
-            </div>
+            <BrandLogo size="md" tagline />
           </Link>
 
           {/* Desktop Navigation Links */}
@@ -431,17 +549,11 @@ const EntryPoint: React.FC = () => {
             </motion.div>
 
             {/* Main Headline */}
-            <motion.h1
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.1 }}
-              className="text-3xl sm:text-5xl lg:text-6xl font-black text-white tracking-tight leading-[1.15]"
-            >
-              Great food, <br className="hidden sm:inline" />
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-orange-400 to-amber-500 drop-shadow-sm">
-                served at your table
-              </span>
-            </motion.h1>
+            <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black text-white tracking-tight leading-[1.15]">
+              <FoldText text="Great food," {...HEADLINE_FOLD} />{' '}
+              <br className="hidden sm:inline" />
+              <FoldText text="served at your table" className="fold-text--warm" delay={0.45} {...HEADLINE_FOLD} />
+            </h1>
 
             {/* Sub-headline description */}
             <motion.p
@@ -455,10 +567,7 @@ const EntryPoint: React.FC = () => {
 
             {/* MOBILE ONLY: 3D CENTERPIECE RIGHT HERE IN THE THUMB VIEWPORT */}
             <div className="w-full lg:hidden my-1">
-              <PhotoHeroShowcase
-                onExploreHall={handleOpenFloor}
-                onInstantDemo={() => handleStartDemo('04')}
-              />
+              <MenuDriftWall variant="hero" onGetSeated={() => handleStartDemo()} onViewTables={handleOpenFloor} />
             </div>
 
             {/* Action Buttons Hub (Large 52px Touch Targets for Android) */}
@@ -537,10 +646,7 @@ const EntryPoint: React.FC = () => {
 
           {/* DESKTOP ONLY: photo showcase (right column) */}
           <div className="hidden lg:flex lg:col-span-6 flex-col items-center justify-center relative">
-            <PhotoHeroShowcase
-              onExploreHall={handleOpenFloor}
-              onInstantDemo={() => handleStartDemo('04')}
-            />
+            <MenuDriftWall variant="hero" onGetSeated={() => handleStartDemo()} onViewTables={handleOpenFloor} />
           </div>
 
         </div>
@@ -554,7 +660,7 @@ const EntryPoint: React.FC = () => {
               The Digital Guest Journey
             </span>
             <h2 className="text-xl sm:text-3xl font-black text-white mt-1">
-              Smart Dining in 4 Simple Steps
+              <FoldText text="Smart Dining in 4 Simple Steps" {...SECTION_FOLD} />
             </h2>
             <p className="text-gray-400 text-xs sm:text-sm mt-1.5">
               Works instantly on Android and iOS browsers. No app downloads required.
@@ -637,10 +743,10 @@ const EntryPoint: React.FC = () => {
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-6 sm:mb-8">
             <div>
               <span className="text-[10px] sm:text-xs font-black tracking-widest uppercase text-amber-400">
-                Chef's Recommendations
+                Chef's Picks
               </span>
               <h2 className="text-xl sm:text-3xl font-black text-white mt-0.5">
-                Signature Culinary Creations
+                <FoldText text="Signature Culinary Creations" {...SECTION_FOLD} />
               </h2>
             </div>
             <Link
@@ -653,87 +759,7 @@ const EntryPoint: React.FC = () => {
             </Link>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6">
-            
-            {/* Dish 1 */}
-            <div className="p-4 sm:p-5 rounded-3xl bg-[#12151f]/90 border border-white/10 hover:border-amber-500/40 transition-all group flex flex-col justify-between">
-              <div>
-                <div className="w-full h-36 sm:h-44 rounded-2xl bg-gradient-to-tr from-amber-950/40 to-black/60 border border-white/5 flex items-center justify-center relative overflow-hidden mb-3.5">
-                  <span className="text-5xl sm:text-6xl group-hover:scale-115 transition-transform duration-300">🍔</span>
-                  <div className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-full bg-black/70 backdrop-blur-md text-[9px] sm:text-[10px] font-black text-amber-300 border border-amber-500/30">
-                    3D Ready
-                  </div>
-                </div>
-                <h3 className="text-base sm:text-lg font-black text-white">Double Angus Wagyu Burger</h3>
-                <p className="text-gray-400 text-xs mt-1 leading-relaxed">
-                  Prime flame-broiled angus, double melted cheddar, heirloom tomatoes on glazed brioche.
-                </p>
-              </div>
-              <div className="mt-3.5 pt-3 border-t border-white/10 flex items-center justify-between">
-                <span className="text-sm sm:text-base font-black text-amber-400">$18.50</span>
-                <button
-                  onClick={() => handleStartDemo('04')}
-                  className="px-3 py-1.5 rounded-xl bg-amber-500/10 hover:bg-amber-500 text-amber-300 hover:text-black font-extrabold text-xs transition-colors flex items-center gap-1.5 active:scale-95 touch-manipulation"
-                >
-                  <Eye size={12} />
-                  <span>Inspect</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Dish 2 */}
-            <div className="p-4 sm:p-5 rounded-3xl bg-[#12151f]/90 border border-white/10 hover:border-amber-500/40 transition-all group flex flex-col justify-between">
-              <div>
-                <div className="w-full h-36 sm:h-44 rounded-2xl bg-gradient-to-tr from-rose-950/40 to-black/60 border border-white/5 flex items-center justify-center relative overflow-hidden mb-3.5">
-                  <span className="text-5xl sm:text-6xl group-hover:scale-115 transition-transform duration-300">🍕</span>
-                  <div className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-full bg-black/70 backdrop-blur-md text-[9px] sm:text-[10px] font-black text-rose-300 border border-rose-500/30">
-                    Wood-Fired
-                  </div>
-                </div>
-                <h3 className="text-base sm:text-lg font-black text-white">Artisanal Truffle Pizza</h3>
-                <p className="text-gray-400 text-xs mt-1 leading-relaxed">
-                  Slow-fermented sourdough crust, Buffalo mozzarella, charred pepperoni and fresh basil.
-                </p>
-              </div>
-              <div className="mt-3.5 pt-3 border-t border-white/10 flex items-center justify-between">
-                <span className="text-sm sm:text-base font-black text-amber-400">$21.00</span>
-                <button
-                  onClick={() => handleStartDemo('04')}
-                  className="px-3 py-1.5 rounded-xl bg-amber-500/10 hover:bg-amber-500 text-amber-300 hover:text-black font-extrabold text-xs transition-colors flex items-center gap-1.5 active:scale-95 touch-manipulation"
-                >
-                  <Eye size={12} />
-                  <span>Inspect</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Dish 3 */}
-            <div className="p-4 sm:p-5 rounded-3xl bg-[#12151f]/90 border border-white/10 hover:border-amber-500/40 transition-all group flex flex-col justify-between">
-              <div>
-                <div className="w-full h-36 sm:h-44 rounded-2xl bg-gradient-to-tr from-sky-950/40 to-black/60 border border-white/5 flex items-center justify-center relative overflow-hidden mb-3.5">
-                  <span className="text-5xl sm:text-6xl group-hover:scale-115 transition-transform duration-300">🥤</span>
-                  <div className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-full bg-black/70 backdrop-blur-md text-[9px] sm:text-[10px] font-black text-sky-300 border border-sky-500/30">
-                    Sub-Zero
-                  </div>
-                </div>
-                <h3 className="text-base sm:text-lg font-black text-white">Chilled Signature Soda</h3>
-                <p className="text-gray-400 text-xs mt-1 leading-relaxed">
-                  Served in frosted crystal glass over pure ice spheres with organic lemon wheel.
-                </p>
-              </div>
-              <div className="mt-3.5 pt-3 border-t border-white/10 flex items-center justify-between">
-                <span className="text-sm sm:text-base font-black text-amber-400">$5.50</span>
-                <button
-                  onClick={() => handleStartDemo('04')}
-                  className="px-3 py-1.5 rounded-xl bg-amber-500/10 hover:bg-amber-500 text-amber-300 hover:text-black font-extrabold text-xs transition-colors flex items-center gap-1.5 active:scale-95 touch-manipulation"
-                >
-                  <Eye size={12} />
-                  <span>Inspect</span>
-                </button>
-              </div>
-            </div>
-
-          </div>
+          <ChefPicksGrid />
         </section>
 
       </main>
@@ -766,16 +792,11 @@ const EntryPoint: React.FC = () => {
       <footer className="relative z-10 bg-[#06080c] border-t border-white/10 py-8 pb-8 mt-auto">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left">
           <div className="flex items-center gap-2.5">
-            <div className="w-7 h-7 rounded-xl bg-gradient-to-tr from-amber-500 to-orange-600 flex items-center justify-center text-white">
-              <Utensils size={14} />
-            </div>
-            <span className="text-xs sm:text-sm font-black text-white">
-              Smart<span className="text-amber-400">Food</span> 3D
-            </span>
+            <BrandLogo size="xs" />
           </div>
 
           <p className="text-[11px] text-gray-500">
-            © 2026 SmartFood 3D Systems • Optimized for Android & Mobile Browsers
+            © 2026 {BRAND.name} • {BRAND.slogan}
           </p>
 
           <div className="flex items-center gap-3 text-[11px] font-semibold text-gray-400">
@@ -824,6 +845,10 @@ const EntryPoint: React.FC = () => {
                   <Restaurant3DFloorPlan
                     tables={floorTables as any}
                     onSelectTable={(table: any) => {
+                      if (table.status === 'BOOKED') {
+                        toast.error(`${table.name} is booked. Please choose a green (free) table.`);
+                        return;
+                      }
                       if (table.isOccupied) {
                         toast.error(`${table.name} is occupied. Please choose another table.`);
                         return;

@@ -6,6 +6,7 @@ import { regenerateTableQRCode } from "../table/table.service";
 
 export type SessionEventType =
     | "SESSION_STARTED"
+    | "GUEST_CHECKED_IN"
     | "CART_ITEM_ADDED"
     | "ORDER_PLACED"
     | "STAFF_ADDED_ITEMS"
@@ -101,6 +102,10 @@ export const getLiveSessions = async () => {
                 },
             },
             events: { orderBy: { createdAt: "desc" }, take: 12 },
+            guests: {
+                orderBy: { joinedAt: "asc" },
+                select: { guestContact: { select: { name: true, email: true, visitCount: true, marketingOptIn: true } } },
+            },
         },
     });
     return sessions.map((s) => ({
@@ -114,6 +119,7 @@ export const getLiveSessions = async () => {
                 itemCount: s.order.items.reduce((n, i) => n + i.quantity, 0),
             }
             : null,
+        guests: s.guests.map((g) => g.guestContact),
         lastActivityAt: s.events[0]?.createdAt ?? s.startedAt,
         events: s.events,
     }));

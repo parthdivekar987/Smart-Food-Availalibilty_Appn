@@ -7,6 +7,7 @@ import {
   Table as TableIcon,
   ClipboardList,
   Activity,
+  Mail,
   LogOut,
   ChefHat,
   ChevronRight,
@@ -17,11 +18,11 @@ import {
   X,
   ExternalLink,
   Sparkles,
-  ShieldCheck,
   Compass,
   ArrowRight
 } from 'lucide-react';
 import { useAuthStore } from '../store/useAuthStore';
+import BrandLogo from '../components/brand/BrandLogo';
 
 const AdminLayout = () => {
   const navigate = useNavigate();
@@ -42,6 +43,7 @@ const AdminLayout = () => {
     { path: '/admin/tables', name: 'Tables & QR', icon: <TableIcon size={18} /> },
     { path: '/admin/live', name: 'Live Tables', icon: <Activity size={18} /> },
     { path: '/admin/orders', name: 'Live Orders', icon: <ClipboardList size={18} /> },
+    { path: '/admin/guests', name: 'Guests & Offers', icon: <Mail size={18} /> },
     { path: '/admin/users', name: 'Customers', icon: <User size={18} /> },
     { path: '/admin/employees', name: 'Employees', icon: <Users size={18} /> },
   ];
@@ -79,18 +81,10 @@ const AdminLayout = () => {
         <div className="flex flex-col w-full h-full overflow-hidden">
           {/* Brand Logo */}
           <div className={`p-5 flex items-center gap-3 border-b border-white/10 ${isCollapsed ? 'justify-center' : ''}`}>
-            <div className="bg-gradient-to-br from-orange-500 to-orange-700 p-2.5 rounded-2xl shadow-xl shadow-orange-600/30 text-white min-w-[42px] flex items-center justify-center">
-              <ChefHat size={22} />
-            </div>
-            {!isCollapsed && (
-              <div className="flex flex-col whitespace-nowrap overflow-hidden">
-                <span className="text-lg font-black tracking-tight text-white leading-tight italic">
-                  SMART<span className="text-orange-500">FOOD</span>
-                </span>
-                <span className="text-[9px] font-bold text-orange-400 tracking-[0.25em] uppercase flex items-center gap-1">
-                  <ShieldCheck size={10} /> Admin HQ
-                </span>
-              </div>
+            {isCollapsed ? (
+              <BrandLogo size="md" markOnly />
+            ) : (
+              <BrandLogo size="md" tagline="Admin HQ" className="whitespace-nowrap overflow-hidden" />
             )}
           </div>
 
@@ -348,13 +342,7 @@ const AdminLayout = () => {
               {/* Header */}
               <div className="flex items-center justify-between pb-4 border-b border-white/10">
                 <div className="flex items-center gap-3">
-                  <div className="bg-gradient-to-br from-orange-500 to-orange-700 p-2.5 rounded-2xl shadow-lg shadow-orange-600/30 text-white">
-                    <ChefHat size={22} />
-                  </div>
-                  <div>
-                    <h3 className="font-black text-base italic">SMART<span className="text-orange-500">FOOD</span></h3>
-                    <p className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Admin Control Center</p>
-                  </div>
+                  <BrandLogo size="md" tagline="Admin Control Center" />
                 </div>
                 <button
                   onClick={() => setMobileDrawerOpen(false)}

@@ -14,9 +14,10 @@ import { registerSocketHandlers } from "./modules/realtime/socket.handlers";
 
 const app = express();
 
-import { stripeWebhook } from './modules/payment/payment.controller';
+import { stripeWebhook, razorpayWebhook } from './modules/payment/payment.controller';
 // Dùng express.raw cho route webhook cụ thể
 app.post('/api/v1/payment/webhook', express.raw({ type: 'application/json' }), stripeWebhook);
+app.post('/api/v1/payment/razorpay/webhook', express.raw({ type: 'application/json' }), razorpayWebhook);
 const server = http.createServer(app);
 // Socket.IO được gắn vào HTTP server để hỗ trợ realtime (websockets).
 // Allowed browser origins: FRONTEND_URL plus optional comma-separated CORS_ORIGINS.
@@ -38,6 +39,8 @@ registerSocketHandlers(io);
 
 // Middleware 
 app.disable("x-powered-by");
+// Behind Render/Netlify proxies: use X-Forwarded-* so req.protocol is https
+app.set("trust proxy", 1);
 app.use(cors({ origin: corsOrigin, credentials: true }));
 app.use(json());
 app.use(urlencoded({ extended: true }));

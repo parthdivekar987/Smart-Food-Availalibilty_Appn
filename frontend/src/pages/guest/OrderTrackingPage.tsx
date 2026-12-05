@@ -9,6 +9,8 @@ import toast from 'react-hot-toast';
 import { motion, AnimatePresence } from 'framer-motion';
 import MoMoPaymentModal from '../../components/payment/MoMoPaymentModal';
 import StripePaymentModal from '../../components/payment/StripePaymentModal';
+import { payWithRazorpay } from '../../components/payment/razorpayCheckout';
+import { paymentApi } from '../../api/paymentApi';
 import BillInvoiceCard from '../../components/billing/BillInvoiceCard';
 import {
   ChefHat, CheckCircle2, Clock, Utensils, BadgeCheck, ArrowLeft,
@@ -92,6 +94,38 @@ const OrderTrackingPage = () => {
   const [showMoMoModal, setShowMoMoModal] = useState(false);
   const [showStripeModal, setShowStripeModal] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [onlinePay, setOnlinePay] = useState<{ razorpay: boolean; stripe: boolean } | null>(null);
+  const [paying, setPaying] = useState(false);
+
+  useEffect(() => {
+    paymentApi.getConfig().then(setOnlinePay).catch(() => setOnlinePay({ razorpay: false, stripe: true }));
+  }, []);
+
+  /** UPI / net banking / cards via Razorpay when configured, otherwise the Stripe card form */
+  const handlePayOnline = async () => {
+    if (!order || paying) return;
+    if (onlinePay?.razorpay) {
+      setPaying(true);
+      try {
+        const outcome = await payWithRazorpay(order.id);
+        if (outcome.status === 'paid') {
+          toast.success('Payment successful! Thank you for dining with us.', { duration: 6000 });
+          fetchOrder();
+        }
+      } catch (err) {
+        toast.error(getApiErrorMessage(err, 'Payment could not be completed. No money was taken twice — please try again or ask your server.'));
+      } finally {
+        setPaying(false);
+      }
+      return;
+    }
+    if (onlinePay && !onlinePay.stripe) {
+      toast('Online payment is not available right now. Please request the bill and pay your server.', { icon: '💵' });
+      return;
+    }
+    setShowStripeModal(true);
+  };
+  const payLabel = onlinePay?.razorpay ? 'Pay online (UPI / Card)' : 'Pay by card';
 
   const fetchOrder = async () => {
     try {
@@ -513,7 +547,8 @@ const OrderTrackingPage = () => {
           onRequestBill={handleRequestBill}
           isRequestingBill={requestingBill}
           isPaid={order.status === 'COMPLETED'}
-          onPayOnline={() => setShowStripeModal(true)}
+          onPayOnline={handlePayOnline}
+          payLabel={onlinePay?.razorpay ? 'UPI / Card' : 'card'}
         />
       </div>
 
@@ -545,11 +580,12 @@ const OrderTrackingPage = () => {
           ) : order.billRequested ? (
             <div className="flex-[2] flex gap-2">
               <button
-                onClick={() => setShowStripeModal(true)}
+                onClick={handlePayOnline}
+                disabled={paying}
                 className="flex-[2] py-3 bg-gradient-to-r from-indigo-600 to-violet-700 hover:brightness-110 text-white font-black rounded-xl flex items-center justify-center gap-1.5 text-xs shadow-lg shadow-indigo-500/25 active:scale-95 transition-all"
               >
                 <CreditCard size={14} />
-                <span>Pay by card</span>
+                <span>{paying ? 'Opening…' : payLabel}</span>
               </button>
               <div className="flex-1 py-3 bg-emerald-50 text-emerald-800 font-black rounded-xl flex items-center justify-center gap-1 text-[11px] border border-emerald-200">
                 <Banknote size={14} />

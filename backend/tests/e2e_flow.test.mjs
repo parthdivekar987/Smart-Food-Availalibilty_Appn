@@ -77,10 +77,10 @@ const fakeOrder = await call('POST', '/orders', {
 });
 check('order on a fake session is rejected', fakeOrder.status === 409, `got ${fakeOrder.status}`);
 
-const badQr = await call('POST', '/guest/session', { body: { tableId: tables.data.data[0].id, token: 'valid-token' } });
+const badQr = await call('POST', '/guest/session', { body: { tableId: tables.data.data[0].id, token: 'valid-token', guest: { email: 'e2e-tests@gmail.com' } } });
 check('invalid QR token is rejected', badQr.status === 400, `got ${badQr.status}`);
 
-const walkIn = await call('POST', '/guest/walk-in', { body: {} });
+const walkIn = await call('POST', '/guest/walk-in', { body: { guest: { email: 'e2e-tests@gmail.com', name: 'E2E Test' } } });
 check('walk-in seats guest at a free table', [200, 201].includes(walkIn.status) && !!walkIn.data?.session?.id, JSON.stringify(walkIn.data));
 const sessionId = walkIn.data?.session?.id;
 

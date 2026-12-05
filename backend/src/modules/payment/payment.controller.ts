@@ -174,3 +174,48 @@ export const checkMoMoStatus = async (req: Request, res: Response) => {
     res.status(500).json({ error: error.message });
   }
 };
+// ==================== RAZORPAY (UPI / NET BANKING / CARDS / WALLETS) ====================
+import * as razorpayService from './razorpay.service';
+
+const sendPaymentError = (res: Response, error: any, fallback: string) => {
+  const status = error instanceof razorpayService.PaymentError ? error.status : 500;
+  if (status >= 500) console.error('[razorpay]', error?.message);
+  res.status(status).json({ message: error?.message || fallback });
+};
+
+/** Which online payment options the guest app should offer */
+export const getPaymentConfig = (_req: Request, res: Response) => {
+  res.json({
+    razorpay: razorpayService.isRazorpayConfigured(),
+    stripe: Boolean(process.env.STRIPE_SECRET_KEY),
+  });
+};
+
+export const createRazorpayOrder = async (req: Request, res: Response) => {
+  try {
+    const { orderId } = req.body || {};
+    if (!orderId || typeof orderId !== 'string') return res.status(400).json({ message: 'orderId is required' });
+    res.json(await razorpayService.createCheckout(orderId));
+  } catch (error: any) {
+    sendPaymentError(res, error, 'Could not start the payment');
+  }
+};
+
+export const verifyRazorpayPayment = async (req: Request, res: Response) => {
+  try {
+    const result = await razorpayService.verifyCheckout(req.body || {});
+    res.json({ message: 'Payment confirmed', ...result });
+  } catch (error: any) {
+    sendPaymentError(res, error, 'Could not verify the payment');
+  }
+};
+
+/** Mounted in app.ts with express.raw so the signature is checked against the exact bytes */
+export const razorpayWebhook = async (req: Request, res: Response) => {
+  try {
+    const raw = Buffer.isBuffer(req.body) ? req.body : Buffer.from(JSON.stringify(req.body || {}));
+    res.json(await razorpayService.handleWebhook(raw, req.headers['x-razorpay-signature'] as string | undefined));
+  } catch (error: any) {
+    sendPaymentError(res, error, 'Webhook failed');
+  }
+};

@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { User } from 'lucide-react';
 import { useAuthStore } from '../../store/useAuthStore';
+import BrandLogo from '../brand/BrandLogo';
 
 interface HeaderProps {
     variant?: 'default' | 'auth';
@@ -16,10 +17,7 @@ export const Header: React.FC<HeaderProps> = ({ variant = 'default', actionButto
             <div className="max-w-[1200px] mx-auto flex justify-between items-center">
                 {/* LOGO */}
                 <Link to="/" className="flex items-center gap-4 text-text-main hover:opacity-80 transition-opacity">
-                    <div className="size-8 text-primary font-bold text-orange-600">
-                        SR
-                    </div>
-                    <h2 className="text-text-main text-lg font-bold leading-tight tracking-[-0.015em]">Smart Restaurant</h2>
+                    <BrandLogo size="sm" tone="light" />
                 </Link>
 
                 {/* RIGHT CONTENT */}

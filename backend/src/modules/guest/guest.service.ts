@@ -1,6 +1,7 @@
 import { redisService } from "../../shared/services/redis.service";
 import prisma from "../../shared/config/prisma.client";
 import { logSessionEventAsync } from "../session/session.service";
+import { notifyTablesChanged } from "../notification/notification.service";
 
 import * as tableService from "../table/table.service";
 
@@ -55,6 +56,11 @@ export const startOrGetSession = async (tableId: string, token: string) => {
         actor: "GUEST",
         message: `Guest scanned the QR code at ${table.name}`,
     });
+    // A booked party scanning their table's QR has arrived: the booking becomes a seated table
+    if (table.isReserved) {
+        await prisma.table.update({ where: { id: tableId }, data: { isReserved: false, reservedAt: null } });
+    }
+    notifyTablesChanged({ tableId, reason: "SEATED" });
 
     return {
         session,
@@ -487,10 +493,16 @@ export const getPublicTables = async () => {
             capacity: true,
             isActive: true,
             restaurantId: true,
+            isReserved: true,
             sessions: { where: { status: "OPEN" }, select: { id: true }, take: 1 },
         },
     });
-    return tables.map(({ sessions, ...t }) => ({ ...t, isOccupied: sessions.length > 0 }));
+    // status: OCCUPIED (guests seated) > BOOKED (admin reservation) > AVAILABLE
+    return tables.map(({ sessions, ...t }) => {
+        const seated = sessions.length > 0;
+        const status = seated ? "OCCUPIED" : t.isReserved ? "BOOKED" : "AVAILABLE";
+        return { ...t, status, isOccupied: status !== "AVAILABLE" };
+    });
 };
 
 /**
@@ -513,9 +525,14 @@ export const startWalkInSession = async (tableId?: string) => {
             err.status = 404;
             throw err;
         }
+        if (table.isReserved) {
+            const err: any = new Error(`${table.name} is booked. Please pick another table or ask our staff.`);
+            err.status = 409;
+            throw err;
+        }
     } else {
         table = await prisma.table.findFirst({
-            where: { isActive: true, sessions: { none: { status: "OPEN" } } },
+            where: { isActive: true, isReserved: false, sessions: { none: { status: "OPEN" } } },
             orderBy: { name: "asc" },
         });
         if (!table) {
@@ -540,6 +557,7 @@ export const startWalkInSession = async (tableId?: string) => {
             actor: "GUEST",
             message: `Walk-in guest seated at ${table.name}`,
         });
+        notifyTablesChanged({ tableId: table.id, reason: "SEATED" });
     }
 
     return { session, table: { id: table.id, name: table.name, capacity: table.capacity }, isNew: !existing };

@@ -12,6 +12,7 @@ import StaffAddItemsModal from '../../components/staff/StaffAddItemsModal';
 
 const EVENT_STYLE: Record<SessionEvent['type'], { icon: React.ElementType; color: string; label: string }> = {
   SESSION_STARTED: { icon: Armchair, color: 'bg-sky-100 text-sky-700', label: 'Seated' },
+  GUEST_CHECKED_IN: { icon: Users, color: 'bg-teal-100 text-teal-700', label: 'Guest' },
   CART_ITEM_ADDED: { icon: ShoppingCart, color: 'bg-gray-100 text-gray-600', label: 'Cart' },
   ORDER_PLACED: { icon: ClipboardList, color: 'bg-orange-100 text-orange-700', label: 'Order' },
   STAFF_ADDED_ITEMS: { icon: ConciergeBell, color: 'bg-amber-100 text-amber-700', label: 'Staff' },
@@ -235,6 +236,11 @@ export default function AdminLiveTablesPage() {
                           <span className="flex items-center gap-1"><Users size={12} /> {s.table.capacity} seats</span>
                         </p>
                         {s.waiter && <p className="text-[11px] text-gray-400 mt-1">Server: {s.waiter.fullName}</p>}
+                        {!!s.guests?.length && (
+                          <p className="text-[11px] text-gray-500 mt-1 truncate" title={s.guests.map((g) => g.email).join(', ')}>
+                            Guests: {s.guests.map((g) => `${g.name || g.email}${g.visitCount > 1 ? ` (visit ${g.visitCount})` : ''}`).join(', ')}
+                          </p>
+                        )}
                       </div>
                       <div className="flex flex-col items-end gap-1">
                         {s.order ? (

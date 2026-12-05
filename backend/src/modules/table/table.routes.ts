@@ -53,6 +53,20 @@ router.patch(
   tableController.updateTable
 );
 
+// 7.1 Mark booked / free (Admin) — guests see BOOKED tables but cannot pick them
+router.patch(
+  "/:id/reservation",
+  roleGuard([Role.ADMIN, Role.SUPER_ADMIN]),
+  tableController.setTableReserved
+);
+
+// 7.2 Release table: close the open session and clear the booking (Admin / Waiter)
+router.post(
+  "/:id/release",
+  roleGuard([Role.ADMIN, Role.SUPER_ADMIN, Role.WAITER]),
+  tableController.releaseTable
+);
+
 // 8. Delete Table (Admin Only)
 router.delete(
   "/:id",

@@ -3,11 +3,19 @@ import { QRCodeSVG } from 'qrcode.react';
 import { tableApi } from '../../api/tableApi';
 import axiosClient, { getApiErrorMessage } from '../../api/axiosClient';
 import toast from 'react-hot-toast';
-import { Table } from '../../types';
+import { Table, tableStatusOf, TableStatus } from '../../types';
+import { useTablesLive } from '../../hooks/useTablesLive';
 import { ui } from '../../utils/swalHelper';
-import { RefreshCw, LayoutGrid, Layers, Sparkles } from 'lucide-react';
+import { RefreshCw, LayoutGrid, Layers, Sparkles, CalendarCheck, CalendarX, DoorOpen, Users } from 'lucide-react';
+
+const STATUS_STYLE: Record<TableStatus, { label: string; chip: string; dot: string }> = {
+  AVAILABLE: { label: 'Available', chip: 'bg-emerald-50 text-emerald-700 border-emerald-200', dot: 'bg-emerald-500' },
+  BOOKED: { label: 'Booked', chip: 'bg-rose-50 text-rose-700 border-rose-200', dot: 'bg-rose-500' },
+  OCCUPIED: { label: 'Occupied', chip: 'bg-amber-50 text-amber-700 border-amber-200', dot: 'bg-amber-500' },
+};
 import { jsPDF } from "jspdf";
 import Restaurant3DFloorPlan from '../../components/3d/Restaurant3DFloorPlan';
+import { BRAND } from '../../components/brand/BrandLogo';
 
 
 export default function AdminTablePage() {
@@ -30,12 +38,88 @@ export default function AdminTablePage() {
   // Public URL guests reach (set VITE_FRONTEND_URL to a LAN/public address so phones can scan QR codes)
   const frontendUrl = (import.meta.env.VITE_FRONTEND_URL as string) || window.location.origin;
 
+  const [busyIds, setBusyIds] = useState<Set<string>>(new Set());
+
   useEffect(() => {
     fetchData();
   }, []);
 
-  const fetchData = async () => {
-    setLoading(true);
+  // Live: guests sitting down / checking out elsewhere refresh this page automatically
+  useTablesLive(() => fetchData(true), 20000);
+
+  const withBusy = async (id: string, work: () => Promise<void>) => {
+    setBusyIds((prev) => new Set(prev).add(id));
+    try {
+      await work();
+    } finally {
+      setBusyIds((prev) => {
+        const next = new Set(prev);
+        next.delete(id);
+        return next;
+      });
+    }
+  };
+
+  /** Book / unbook a free table */
+  const handleToggleBooked = (table: Table) =>
+    withBusy(table.id, async () => {
+      const book = tableStatusOf(table) !== 'BOOKED';
+      try {
+        await tableApi.setReserved(table.id, book);
+        toast.success(book ? `${table.name} marked as booked` : `${table.name} is free for guests`);
+        await fetchData(true);
+      } catch (error) {
+        toast.error(getApiErrorMessage(error, 'Could not update the table'));
+      }
+    });
+
+  /** Close the open session (guests logged out) and clear any booking */
+  const handleRelease = async (table: Table) => {
+    const order = table.openSession?.order;
+    const unpaid = order && !['COMPLETED', 'CANCELLED'].includes(order.status);
+    const result = await ui.confirmAction(
+      `Release ${table.name}?`,
+      unpaid
+        ? 'This table has an order that is not paid yet. Releasing logs the guests out and frees the table. Only do this if they have left or paid at the counter.'
+        : 'Guests at this table will be logged out and the table becomes available.',
+      'Release table'
+    );
+    if (!result.isConfirmed) return;
+    await withBusy(table.id, async () => {
+      try {
+        await tableApi.releaseTable(table.id);
+        toast.success(`${table.name} is free`);
+        await fetchData(true);
+      } catch (error) {
+        toast.error(getApiErrorMessage(error, 'Could not release the table'));
+      }
+    });
+  };
+
+  const handleReleaseAll = async () => {
+    const stuck = tables.filter((t) => tableStatusOf(t) !== 'AVAILABLE');
+    if (stuck.length === 0) return toast.success('All tables are already free');
+    const result = await ui.confirmAction(
+      `Free all ${stuck.length} tables?`,
+      'Every open table session is closed (guests logged out) and every booking is cleared.',
+      'Free all tables'
+    );
+    if (!result.isConfirmed) return;
+    let ok = 0;
+    for (const t of stuck) {
+      try {
+        await tableApi.releaseTable(t.id);
+        ok++;
+      } catch {
+        /* reported below */
+      }
+    }
+    toast[ok === stuck.length ? 'success' : 'error'](`${ok} of ${stuck.length} tables freed`);
+    fetchData(true);
+  };
+
+  const fetchData = async (quiet = false) => {
+    if (!quiet) setLoading(true);
     try {
       const tableRes = await tableApi.getTables();
       const raw = (tableRes as any).data?.data || (tableRes as any).data || tableRes;
@@ -272,6 +356,65 @@ export default function AdminTablePage() {
           <span>2D Cards View ({tables.length})</span>
         </button>
       </div>
+
+      {/* Live availability: book / unbook / release */}
+      <section className="mb-6 bg-white rounded-2xl border border-gray-200 p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div>
+            <h2 className="text-base font-black text-gray-900">Table availability</h2>
+            <p className="text-xs text-gray-500">Guests see this live on the floor plan. Booked and occupied tables cannot be picked.</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
+            {(['AVAILABLE', 'BOOKED', 'OCCUPIED'] as TableStatus[]).map((st) => (
+              <span key={st} className={`px-2.5 py-1 rounded-full border ${STATUS_STYLE[st].chip}`}>
+                {tables.filter((t) => t.isActive && tableStatusOf(t) === st).length} {STATUS_STYLE[st].label}
+              </span>
+            ))}
+            <button
+              onClick={handleReleaseAll}
+              className="px-3 py-1.5 rounded-lg bg-gray-900 text-white hover:bg-gray-800 transition-colors"
+            >
+              Free all tables
+            </button>
+          </div>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2.5">
+          {tables.map((table) => {
+            const st = table.isActive ? tableStatusOf(table) : null;
+            const busy = busyIds.has(table.id);
+            return (
+              <div key={table.id} className="flex items-center gap-3 rounded-xl border border-gray-100 bg-gray-50/60 px-3 py-2.5">
+                <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${st ? STATUS_STYLE[st].dot : 'bg-gray-300'}`} />
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-bold text-gray-900 truncate">{table.name}</p>
+                  <p className="text-[11px] text-gray-500 flex items-center gap-1">
+                    <Users size={11} /> {table.capacity} seats · {st ? STATUS_STYLE[st].label : 'Stopped (hidden from guests)'}
+                  </p>
+                </div>
+                {st === 'OCCUPIED' ? (
+                  <button
+                    disabled={busy}
+                    onClick={() => handleRelease(table)}
+                    className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-100 text-amber-800 text-xs font-bold hover:bg-amber-200 disabled:opacity-50"
+                  >
+                    <DoorOpen size={13} /> Release
+                  </button>
+                ) : st ? (
+                  <button
+                    disabled={busy}
+                    onClick={() => handleToggleBooked(table)}
+                    className={`shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold disabled:opacity-50 ${
+                      st === 'BOOKED' ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200' : 'bg-rose-100 text-rose-700 hover:bg-rose-200'
+                    }`}
+                  >
+                    {st === 'BOOKED' ? <><CalendarX size={13} /> Unbook</> : <><CalendarCheck size={13} /> Book</>}
+                  </button>
+                ) : null}
+              </div>
+            );
+          })}
+        </div>
+      </section>
 
       {/* Conditional View: 3D Floor Plan vs 2D Cards Grid */}
       {viewMode === '3d' && (
@@ -541,7 +684,7 @@ export default function AdminTablePage() {
                       // Footer
                       doc.setFontSize(10);
                       doc.setTextColor(150);
-                      doc.text("Smart Restaurant System", width / 2, height - 20, { align: 'center' });
+                      doc.text(`${BRAND.name} · Scan to order at your table`, width / 2, height - 20, { align: 'center' });
 
                       // Download
                       doc.save(`QR_${selectedQR.name}.pdf`);

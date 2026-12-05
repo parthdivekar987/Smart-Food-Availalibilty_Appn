@@ -1,1 +1,7 @@
-/*    /index.html   200
+# Same-site API: Netlify forwards these to the backend, so the app works on ANY Netlify address
+# (Netlify Drop, preview URLs, custom domains) without adding each one to the backend's CORS list.
+/api/*      https://smartfood-restaurant-api-pd.onrender.com/api/:splat      200
+/uploads/*  https://smartfood-restaurant-api-pd.onrender.com/uploads/:splat  200
+
+# Single-page app: let React Router handle every other path
+/*          /index.html   200

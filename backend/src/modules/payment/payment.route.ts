@@ -12,6 +12,11 @@ router.post('/stripe/verify', paymentController.verifyStripePayment);
 // Cash/Manual confirmation
 router.post('/confirm-cash', authMiddleware, roleGuard([Role.ADMIN, Role.WAITER, Role.SUPER_ADMIN]), paymentController.confirmCashPayment);
 
+// Razorpay: UPI, net banking, cards, wallets (webhook is mounted in app.ts with a raw body)
+router.get('/config', paymentController.getPaymentConfig);
+router.post('/razorpay/order', paymentController.createRazorpayOrder);
+router.post('/razorpay/verify', paymentController.verifyRazorpayPayment);
+
 // MoMo
 router.post('/momo/create', paymentController.createMoMoPayment);
 router.post('/momo/ipn', paymentController.momoIPN);

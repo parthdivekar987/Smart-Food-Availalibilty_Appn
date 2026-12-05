@@ -12,7 +12,8 @@
     "test:e2e": "node tests/e2e_flow.test.mjs",
     "test": "ts-node tests/master_prompt_verification.test.ts",
     "prisma": "prisma",
-    "test:realtime": "node tests/realtime_flow.test.mjs"
+    "test:realtime": "node tests/realtime_flow.test.mjs",
+    "test:guests": "node tests/guest_checkin.test.mjs"
   },
   "dependencies": {
     "@prisma/client": "^5.22.0",

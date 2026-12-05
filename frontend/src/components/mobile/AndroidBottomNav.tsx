@@ -11,6 +11,7 @@ import { useAuthStore } from '../../store/useAuthStore';
 import { guestApi } from '../../api/guestApi';
 import { getApiErrorMessage } from '../../api/axiosClient';
 import { formatCurrency } from '../../utils/formatCurrency';
+import BrandLogo from '../brand/BrandLogo';
 
 interface GuestSideNavProps {
   onOpenCart?: () => void;
@@ -144,11 +145,7 @@ export const GuestSideNav: React.FC<GuestSideNavProps> = ({ onOpenCart, onOpenFl
         {/* Brand */}
         <div className="flex items-center justify-between px-5 pt-5 pb-4 border-b border-white/5">
           <button onClick={run(() => navigate('/'))} className="flex items-center gap-2.5" tabIndex={open ? 0 : -1}>
-            <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-orange-500 to-amber-500 text-white font-black text-sm flex items-center justify-center">SR</span>
-            <span className="text-left">
-              <span className="block text-white font-bold text-[15px] leading-tight">Smart Restaurant</span>
-              <span className="block text-[11px] text-gray-500">Dine-in ordering</span>
-            </span>
+            <BrandLogo size="sm" tagline="Dine-in ordering" className="text-left" />
           </button>
           <button onClick={close} aria-label="Close navigation" tabIndex={open ? 0 : -1} className="p-1.5 rounded-lg text-gray-500 hover:text-white hover:bg-white/5">
             <X size={18} />

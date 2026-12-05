@@ -12,6 +12,7 @@ import { guestApi, PublicTable } from '../api/guestApi';
 import { useSessionStore } from '../store/useSessionStore';
 import { Category, MenuItem } from '../types';
 import ItemModal from '../components/ItemModal';
+import { useScrollReveal } from '../hooks/useScrollReveal';
 import CartModal from '../components/CartModal';
 import { useCartStore } from '../store/useCartStore';
 import { useDebounce } from '../hooks/useDebounce';
@@ -21,6 +22,7 @@ import AndroidBottomNav from '../components/mobile/AndroidBottomNav';
 import Restaurant3DFloorPlan from '../components/3d/Restaurant3DFloorPlan';
 import CokeHeroCard from '../components/3d/CokeHeroCard';
 import { formatCurrency } from '../utils/formatCurrency';
+import BrandLogo from '../components/brand/BrandLogo';
 
 // Category emoji map (Master Prompt Strict Categories)
 const CATEGORY_EMOJIS: Record<string, string> = {
@@ -103,6 +105,27 @@ export default function MenuPage() {
       setSearchParams(next, { replace: true });
     }
   }, [searchParams, setSearchParams]);
+  // Deep link from the landing-page menu wall: /menu?item=<menuItemId> opens that dish.
+  // Read once on mount: the filter→URL sync below rewrites the query string immediately.
+  const [deepLinkItemId] = useState(() => searchParams.get('item'));
+  useEffect(() => {
+    if (!deepLinkItemId) return;
+    let cancelled = false;
+    guestApi
+      .getMenuItems({ page: 1, limit: 100 })
+      .then((res) => {
+        if (cancelled) return;
+        const found = (((res as any).data || []) as MenuItem[]).find((m) => m.id === deepLinkItemId);
+        if (found) setSelectedItem(found);
+        else toast.error("That dish isn't on the menu any more");
+      })
+      .catch(() => {
+        if (!cancelled) toast.error('Could not open that dish');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [deepLinkItemId]);
   const [showFloorPlan, setShowFloorPlan] = useState(false);
   const [floorTables, setFloorTables] = useState<PublicTable[]>([]);
   const myTableId = useSessionStore((state) => state.tableId);
@@ -184,6 +207,10 @@ export default function MenuPage() {
     fetchItems();
   }, [page, debouncedSearch, selectedCategory, isChefFilter, sortBy]);
 
+  // Rows spring into view as you scroll (AnimatedList-style), incl. newly loaded pages
+  const listRef = useRef<HTMLDivElement>(null);
+  useScrollReveal(listRef);
+
   const observer = useRef<IntersectionObserver | null>(null);
   const lastItemRef = useCallback((node: HTMLDivElement) => {
     if (loading) return;
@@ -202,8 +229,8 @@ export default function MenuPage() {
       <header className="bg-white/95 backdrop-blur-md shadow-sm sticky top-[57px] z-20 border-b border-gray-100">
         <div className="p-4 pb-2 space-y-3">
           <div className="flex justify-between items-center">
-            <h1 className="text-xl font-black text-gray-900 tracking-tight">
-              Smart<span className="text-orange-600">Food</span>
+            <h1 className="min-w-0">
+              <BrandLogo size="xs" tone="light" />
             </h1>
             <div className="flex gap-1.5">
               {/* View Mode Toggle */}
@@ -323,7 +350,7 @@ export default function MenuPage() {
       </AnimatePresence>
 
       {/* Menu List */}
-      <div className={`p-4 flex-1 ${viewMode === 'grid' ? 'grid grid-cols-2 gap-3' : 'space-y-3'}`}>
+      <div ref={listRef} className={`p-4 flex-1 ${viewMode === 'grid' ? 'grid grid-cols-2 gap-3' : 'space-y-3'}`}>
         {/* Master Prompt Drinks Hero: Photoreal Coke Card when in Beverages */}
         {(() => {
           const catName = categories.find(c => c.id === selectedCategory)?.name || '';
@@ -362,10 +389,9 @@ export default function MenuPage() {
               return (
                 <motion.div
                   layout
-                  initial={{ opacity: 0, scale: 0.9 }}
-                  animate={{ opacity: 1, scale: 1 }}
                   exit={{ opacity: 0, scale: 0.9 }}
                   transition={{ duration: 0.2 }}
+                  data-reveal=""
                   key={item.id}
                   ref={isLast ? lastItemRef : undefined}
                   onClick={() => !isUnavailable && setSelectedItem(item)}
@@ -433,10 +459,9 @@ export default function MenuPage() {
             return (
               <motion.div
                 layout
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, scale: 0.9 }}
                 transition={{ duration: 0.25 }}
+                data-reveal=""
                 key={item.id}
                 ref={isLast ? lastItemRef : undefined}
                 onClick={() => !isUnavailable && setSelectedItem(item)}

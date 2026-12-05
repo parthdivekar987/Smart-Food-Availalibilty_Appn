@@ -74,7 +74,7 @@ check('waiter joins live feed with a valid token', (await join(waiterSock, { rol
 
 // ── Seating
 console.log('Seating & cart activity');
-const walk = await call('POST', '/guest/walk-in', { body: {} });
+const walk = await call('POST', '/guest/walk-in', { body: { guest: { email: 'e2e-tests@gmail.com', name: 'E2E Test' } } });
 const sessionId = walk.data?.session?.id;
 const tableName = walk.data?.table?.name;
 check('guest is seated (walk-in)', !!sessionId, JSON.stringify(walk.data));

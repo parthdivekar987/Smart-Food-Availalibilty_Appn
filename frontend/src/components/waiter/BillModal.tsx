@@ -3,6 +3,7 @@ import { X, Printer, Download, Percent, DollarSign, Check } from 'lucide-react';
 import { jsPDF } from 'jspdf';
 import { formatCurrency as formatMoney, CURRENCY, LOCALE, TAX_RATE } from '../../utils/formatCurrency';
 import type { StaffPaymentMethod } from '../../api/paymentApi';
+import { BRAND } from '../brand/BrandLogo';
 
 interface OrderItem {
     id: string;
@@ -118,7 +119,7 @@ const BillModal: React.FC<BillModalProps> = ({ order, onClose, onConfirmPayment 
         // Header
         doc.setFontSize(14);
         doc.setFont('helvetica', 'bold');
-        doc.text('SMART RESTAURANT', 40, yPos, { align: 'center' });
+        doc.text(BRAND.name.toUpperCase(), 40, yPos, { align: 'center' });
         yPos += 6;
 
         doc.setFontSize(8);
@@ -239,7 +240,7 @@ const BillModal: React.FC<BillModalProps> = ({ order, onClose, onConfirmPayment 
                     <div ref={billRef} className="bg-gray-50 rounded-xl p-4 font-mono text-sm border border-gray-100 shadow-sm">
                         {/* Restaurant Info */}
                         <div className="text-center border-b border-dashed border-gray-300 pb-3 mb-3">
-                            <h1 className="text-lg font-bold">SMART RESTAURANT</h1>
+                            <h1 className="text-lg font-bold">{BRAND.name.toUpperCase()}</h1>
                             <p className="text-xs text-gray-500">123 Food Street, City</p>
                         </div>
 

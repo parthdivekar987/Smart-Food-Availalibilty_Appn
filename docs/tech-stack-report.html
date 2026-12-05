@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart Restaurant Tech Stack</title>
+<style>
+  :root {
+    --bg: #f7f6f3; --surface: #ffffff; --surface-2: #f1efea; --text: #1c1917; --muted: #6b6560;
+    --border: #e4e0d8; --accent: #c2560c; --accent-soft: #fdf0e6;
+    --good: #15803d; --good-soft: #e8f5ec; --warn: #b45309; --warn-soft: #fdf3e2;
+    --bad: #b91c1c; --bad-soft: #fdecec; --info: #1d4ed8; --info-soft: #e9effd;
+    --code: #f3f1ec;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #121110; --surface: #1b1a18; --surface-2: #23211f; --text: #ece9e4; --muted: #a39d96;
+      --border: #33302c; --accent: #f08a3c; --accent-soft: #2e2118;
+      --good: #4ade80; --good-soft: #15281b; --warn: #fbbf24; --warn-soft: #2d2512;
+      --bad: #f87171; --bad-soft: #2e1717; --info: #8ab4ff; --info-soft: #18213a; --code: #24221f;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 32px 16px 80px; }
+  header.hero { padding: 8px 0 24px; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+  .eyebrow { color: var(--accent); font-weight: 700; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; }
+  h1 { font-size: clamp(26px, 4vw, 36px); line-height: 1.15; margin: 6px 0 10px; letter-spacing: -.01em; }
+  h2 { font-size: 22px; margin: 48px 0 6px; letter-spacing: -.01em; scroll-margin-top: 70px; }
+  h3 { font-size: 16px; margin: 22px 0 8px; }
+  p.lead { color: var(--muted); max-width: 760px; margin: 0; font-size: 16px; }
+  .sub { color: var(--muted); margin: 0 0 16px; }
+  nav.toc { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border); margin: 0 -16px; padding: 10px 16px; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+  nav.toc a { white-space: nowrap; color: var(--muted); text-decoration: none; font-size: 13px; font-weight: 600; padding: 6px 10px; border-radius: 999px; }
+  nav.toc a:hover { background: var(--surface-2); color: var(--text); }
+  .grid { display: grid; gap: 12px; }
+  .g4 { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+  .g3 { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+  .g2 { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px; }
+  .stat b { display: block; font-size: 26px; line-height: 1.1; }
+  .stat span { color: var(--muted); font-size: 13px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  .tablewrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); background: var(--surface-2); }
+  tr:last-child td { border-bottom: 0; }
+  td:first-child { font-weight: 600; white-space: nowrap; }
+  code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: .88em; background: var(--code); padding: 1px 5px; border-radius: 5px; }
+  .pill { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+  .keep { background: var(--good-soft); color: var(--good); }
+  .upgrade { background: var(--info-soft); color: var(--info); }
+  .watch { background: var(--warn-soft); color: var(--warn); }
+  .remove { background: var(--bad-soft); color: var(--bad); }
+  .muted { color: var(--muted); }
+  /* Architecture diagram */
+  .arch { display: grid; grid-template-columns: 1fr; gap: 10px; }
+  .tier { display: grid; grid-template-columns: 150px 1fr; gap: 12px; align-items: stretch; }
+  .tier-label { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); padding-top: 14px; }
+  .boxes { display: flex; flex-wrap: wrap; gap: 10px; }
+  .box { flex: 1 1 180px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; }
+  .box.primary { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+  .box b { display: block; }
+  .box small { color: var(--muted); display: block; line-height: 1.4; margin-top: 2px; }
+  .arrow { text-align: center; color: var(--muted); font-size: 13px; padding-left: 162px; }
+  @media (max-width: 640px) { .tier { grid-template-columns: 1fr; } .tier-label { padding-top: 0; } .arrow { padding-left: 0; } }
+  /* Workflow */
+  .flow { counter-reset: step; display: grid; gap: 10px; }
+  .step { display: grid; grid-template-columns: 34px 1fr; gap: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; }
+  .step::before { counter-increment: step; content: counter(step); width: 28px; height: 28px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-weight: 800; display: flex; align-items: center; justify-content: center; font-size: 13px; }
+  .who { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--accent); }
+  .step p { margin: 2px 0 0; color: var(--muted); font-size: 14px; }
+  /* Bars */
+  .bar { display: grid; grid-template-columns: 170px 1fr 70px; gap: 10px; align-items: center; font-size: 13px; margin: 8px 0; }
+  .bar .track { height: 12px; background: var(--surface-2); border-radius: 6px; overflow: hidden; }
+  .bar .fill { height: 100%; background: var(--accent); border-radius: 6px; }
+  .bar .fill.alt { background: var(--muted); opacity: .6; }
+  .bar span:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+  @media (max-width: 560px) { .bar { grid-template-columns: 110px 1fr 56px; } }
+  .callout { border-left: 3px solid var(--accent); background: var(--accent-soft); padding: 12px 14px; border-radius: 0 10px 10px 0; margin: 14px 0; }
+  ul.tight { margin: 6px 0; padding-left: 18px; } ul.tight li { margin: 4px 0; }
+  .score { display: flex; align-items: baseline; gap: 6px; } .score b { font-size: 22px; }
+  footer { margin-top: 56px; color: var(--muted); font-size: 13px; border-top: 1px solid var(--border); padding-top: 16px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="hero">
+  <div class="eyebrow">Smart Restaurant · Architecture guide</div>
+  <h1>What the app is built with, how it works, and how far it can scale</h1>
+  <p class="lead">A plain-language tour of every technology in the project: what each one does here, why it was chosen, how it performs today, and what to change as the restaurant grows. Versions are read from the installed packages; performance figures come from the current production build and live tests.</p>
+</header>
+
+<nav class="toc" aria-label="Sections">
+  <a href="#glance">At a glance</a><a href="#arch">Architecture</a><a href="#flow">Workflow</a><a href="#realtime">Real-time</a>
+  <a href="#frontend">Frontend</a><a href="#backend">Backend</a><a href="#data">Data</a><a href="#infra">Hosting</a>
+  <a href="#security">Security</a><a href="#perf">Performance</a><a href="#future">Future</a><a href="#actions">Action plan</a>
+</nav>
+
+<!-- ───────────── AT A GLANCE ───────────── -->
+<h2 id="glance">At a glance</h2>
+<p class="sub">One TypeScript codebase in two halves: a React app guests and staff open in the browser, and a Node.js server that owns the data and pushes live updates.</p>
+<div class="grid g4">
+  <div class="card stat"><b>TypeScript</b><span>one language front and back</span></div>
+  <div class="card stat"><b>15</b><span>database tables (Prisma models)</span></div>
+  <div class="card stat"><b>11</b><span>backend feature modules</span></div>
+  <div class="card stat"><b>~75</b><span>React screens and components</span></div>
+  <div class="card stat"><b>4</b><span>user roles: guest, kitchen, waiter, admin</span></div>
+  <div class="card stat"><b>95</b><span>automated end-to-end checks passing</span></div>
+</div>
+
+<!-- ───────────── ARCHITECTURE ───────────── -->
+<h2 id="arch">Architecture</h2>
+<p class="sub">Each layer only talks to the one below it. Guests never touch the database directly; every request passes through the server, which checks who is asking and what they may do.</p>
+<div class="arch">
+  <div class="tier"><div class="tier-label">Devices</div><div class="boxes">
+    <div class="box"><b>Guest phone</b><small>Scans the table QR code, browses, orders, tracks, pays</small></div>
+    <div class="box"><b>Kitchen &amp; waiter screens</b><small>Tablets or phones, logged in by role</small></div>
+    <div class="box"><b>Owner dashboard</b><small>Reports, menu, tables, Live Tables</small></div>
+  </div></div>
+  <div class="arrow">↓ HTTPS page load</div>
+  <div class="tier"><div class="tier-label">Frontend host</div><div class="boxes">
+    <div class="box primary"><b>Netlify</b><small>Serves the built React app (static files) from a global CDN</small></div>
+  </div></div>
+  <div class="arrow">↓ HTTPS API calls (REST) + WebSocket (Socket.IO)</div>
+  <div class="tier"><div class="tier-label">Backend host</div><div class="boxes">
+    <div class="box primary"><b>Render: Node.js + Express</b><small>Business rules, auth, pricing, payments, QR verification</small></div>
+    <div class="box primary"><b>Socket.IO</b><small>Live events: new orders, ready, bill requests, checkout</small></div>
+  </div></div>
+  <div class="arrow">↓ SQL through Prisma</div>
+  <div class="tier"><div class="tier-label">Data</div><div class="boxes">
+    <div class="box primary"><b>Neon PostgreSQL</b><small>Users, menu, tables, sessions, orders, payments, activity log</small></div>
+    <div class="box"><b>Redis (optional)</b><small>Cache; falls back to memory when absent (currently absent)</small></div>
+  </div></div>
+  <div class="arrow">↔ optional external services</div>
+  <div class="tier"><div class="tier-label">Integrations</div><div class="boxes">
+    <div class="box"><b>Stripe</b><small>Card payments</small></div>
+    <div class="box"><b>Cloudinary</b><small>Menu photo storage</small></div>
+    <div class="box"><b>SMTP email</b><small>Verify account, reset password</small></div>
+    <div class="box"><b>Google OAuth</b><small>Sign in with Google</small></div>
+  </div></div>
+</div>
+
+<!-- ───────────── WORKFLOW ───────────── -->
+<h2 id="flow">End-to-end workflow</h2>
+<p class="sub">What happens from the moment a guest sits down to the moment the table is free again.</p>
+<div class="flow">
+  <div class="step"><div><div class="who">Guest</div><b>Scans the table QR code</b><p>The code holds the table ID plus a signed token (JWT). The server verifies the signature and version, then opens a <em>table session</em>. Walk-ins can be seated at a free table without a code.</p></div></div>
+  <div class="step"><div><div class="who">Guest</div><b>Browses the menu and fills the cart</b><p>Every add shows a pop-up with Undo. The cart lives on the phone (Zustand + localStorage); each add is also streamed to the owner's Live Tables feed.</p></div></div>
+  <div class="step"><div><div class="who">Guest → Server</div><b>Places the order</b><p>The server ignores any price sent by the phone and re-prices every item and option from the database inside one transaction, so totals cannot be tampered with.</p></div></div>
+  <div class="step"><div><div class="who">Kitchen</div><b>Prepares the food</b><p>New orders appear instantly. The kitchen moves them RECEIVED → PREPARING → READY and can adjust the estimated time; the guest sees each change live.</p></div></div>
+  <div class="step"><div><div class="who">Waiter</div><b>Serves, and can add items</b><p>Marks the order served. If the guest asks for more at the table, the waiter adds it; every phone at that table is notified who added what.</p></div></div>
+  <div class="step"><div><div class="who">Guest</div><b>Requests the bill</b><p>The waiter and owner are alerted. The bill shows 5% GST split into CGST/SGST.</p></div></div>
+  <div class="step"><div><div class="who">Guest or Waiter</div><b>Payment</b><p>Card through Stripe (verified with Stripe on the server), or the waiter records cash/card/wallet with an optional discount.</p></div></div>
+  <div class="step"><div><div class="who">System</div><b>Checkout and sign-out</b><p>The session closes, every phone at the table is signed out and its data cleared, the table becomes free, and the full journey is saved to the table's timeline for the owner.</p></div></div>
+</div>
+
+<!-- ───────────── REAL-TIME ───────────── -->
+<h2 id="realtime">Real-time events</h2>
+<p class="sub">Socket.IO keeps one open connection per screen. Events go to <em>rooms</em>, so each person only receives what concerns them. Staff rooms require a valid login token.</p>
+<div class="tablewrap"><table>
+  <thead><tr><th>Event</th><th>Triggered by</th><th>Who receives it</th></tr></thead>
+  <tbody>
+    <tr><td><code>new_order</code></td><td>Guest places or staff adds an order</td><td>Waiters, kitchen, admin</td></tr>
+    <tr><td><code>order_status_change</code></td><td>Kitchen/waiter moves the order</td><td>That table's phones + staff</td></tr>
+    <tr><td><code>order_ready</code> / <code>order_served</code></td><td>Kitchen / waiter</td><td>That table's phones + waiters</td></tr>
+    <tr><td><code>order_items_added</code></td><td>Waiter/admin adds items</td><td>Every phone at that table</td></tr>
+    <tr><td><code>bill_requested</code></td><td>Guest</td><td>Staff + that table's phones</td></tr>
+    <tr><td><code>session_activity</code></td><td>Any step (seated, cart, order, bill, paid)</td><td>Owner and waiters (Live Tables)</td></tr>
+    <tr><td><code>session_closed</code></td><td>Payment / checkout</td><td>That table's phones (they sign out)</td></tr>
+  </tbody>
+</table></div>
+
+<!-- ───────────── FRONTEND ───────────── -->
+<h2 id="frontend">Frontend stack</h2>
+<p class="sub">Everything that runs in the browser. Verdicts: <span class="pill keep">Keep</span> fits well, <span class="pill upgrade">Upgrade</span> newer major version worth planning, <span class="pill watch">Watch</span> works but has a known weakness, <span class="pill remove">Remove</span> installed but unused.</p>
+<div class="tablewrap"><table>
+  <thead><tr><th>Technology</th><th>Version</th><th>What it does here</th><th>Why this choice</th><th>Verdict</th></tr></thead>
+  <tbody>
+    <tr><td>React</td><td>18.3</td><td>Builds every screen from reusable components</td><td>Largest ecosystem and hiring pool; stable</td><td><span class="pill upgrade">Upgrade</span> <span class="muted">to 19 when convenient</span></td></tr>
+    <tr><td>TypeScript</td><td>5.9</td><td>Type-checks the whole app</td><td>Catches bugs before they ship; shares types with the backend</td><td><span class="pill keep">Keep</span></td></tr>
+    <tr><td>Vite</td><td>7.3</td><td>Dev server and production build</td><td>Very fast builds; modern standard</td><td><span class="pill keep">Keep</span></td></tr>
+    <tr><td>Tailwind CSS</td><td>4.1</td><td>Styling through utility classes</td><td>Fast to build consistent UI; tiny CSS output (19 KB)</td><td><span class="pill keep">Keep</span></td></tr>
+    <tr><td>React Router</td><td>6.30</td><td>Page navigation and role-protected routes</td><td>De-facto standard</td><td><span class="pill keep">Keep</span></td></tr>
+    <tr><td>Zustand</td><td>4.5</td><td>App state: cart, table session, login, socket</td><td>Minimal boilerplate; persists cart/session to the phone</td><td><span class="pill keep">Keep</span></td></tr>
+    <tr><td>Axios</td><td>1.13</td><td>Calls the API; auto-attaches and refreshes login tokens</td><td>Interceptors make token refresh simple</td><td><span class="pill keep">Keep</span></td></tr>
+    <tr><td>Socket.IO client</td><td>4.8</td><td>Live updates; rejoins rooms after reconnecting</td><td>Pairs with the server; handles flaky mobile networks</td><td><span class="pill keep">Keep</span></td></tr>
+    <tr><td>Three.js</td><td>0.186</td><td>3D dining hall / floor plan, 3D dish viewer</td><td>The standard WebGL library</td><td><span class="pill watch">Watch</span> <span class="muted">largest file; load on demand</span></td></tr>
+    <tr><td>Framer Motion</td><td>12.25</td><td>Animations, transitions, photo slideshow</td><td>Declarative animations; respects reduced motion</td><td><span class="pill keep">Keep</span></td></tr>
+    <tr><td>Recharts</td><td>2.15</td><td>Revenue and sales charts on the dashboard</td><td>React-native charting</td><td><span class="pill upgrade">Upgrade</span> <span class="muted">to v3</span></td></tr>
+    <tr><td>react-hot-toast</td><td>2.6</td><td>Notifications (cart pop-up, staff alerts)</td><td>Lightweight; supports custom toasts</td><td><span class="pill keep">Keep</span></td></tr>
+    <tr><td>SweetAlert2</td><td>11.26</td><td>Confirm dialogs in admin screens</td><td>Ready-made dialogs</td><td><span class="pill watch">Watch</span> <span class="muted">duplicates toast/modal role</span></td></tr>
+    <tr><td>Stripe.js + React Stripe</td><td>8.6 / 5.4</td><td>Secure card form</td><td>Card data goes straight to Stripe (PCI-safe)</td><td><span class="pill keep">Keep</span></td></tr>
+    <tr><td>html5-qrcode</td><td>2.3.8</td><td>In-app QR scanner</td><td>Easy camera scanning</td><td><span class="pill watch">Watch</span> <span class="muted">no updates since 2023; native BarcodeDetector used first</span></td></tr>
+    <tr><td>qrcode.react</td><td>4.2</td><td>Draws table QR codes in admin</td><td>Simple SVG QR output</td><td><span class="pill keep">Keep</span></td></tr>
+    <tr><td>jsPDF + html2canvas</td><td>4.0</td><td>Printable bill PDF and QR sheets</td><td>PDF generation in the browser</td><td><span class="pill keep">Keep</span> <span class="muted">(already lazy-loaded)</span></td></tr>
+    <tr><td>lucide-react</td><td>0.562</td><td>Icons</td><td>Consistent, tree-shaken icons</td><td><span class="pill keep">Keep</span></td></tr>
+    <tr><td>clsx + tailwind-merge</td><td>2.1 / 3.4</td><td>Combine CSS classes safely</td><td>Avoids class conflicts</td><td><span class="pill keep">Keep</span></td></tr>
+    <tr><td>Redux Toolkit + React Redux</td><td>1.9 / 8.1</td><td>Not used anywhere</td><td>Left over; Zustand replaced it</td><td><span class="pill remove">Remove</span></td></tr>
+    <tr><td>Chart.js</td><td>4.5</td><td>Not used anywhere, but bundled with charts</td><td>Left over; Recharts replaced it</td><td><span class="pill remove">Remove</span></td></tr>
+  </tbody>
+</table></div>
+
+<!-- ───────────── BACKEND ───────────── -->
+<h2 id="backend">Backend stack</h2>
+<p class="sub">The server is organised by feature: auth, user, table, menu, guest, order, payment, report, session, realtime and notification. Each has routes → controller → service.</p>
+<div class="tablewrap"><table>
+  <thead><tr><th>Technology</th><th>Version</th><th>What it does here</th><th>Why this choice</th><th>Verdict</th></tr></thead>
+  <tbody>
+    <tr><td>Node.js</td><td>22 (prod)</td><td>Runs the server</td><td>Same language as the frontend; excellent for many small, I/O-heavy requests</td><td><span class="pill keep">Keep</span> <span class="muted">(LTS)</span></td></tr>
+    <tr><td>Express</td><td>4.22</td><td>HTTP routes and middleware</td><td>Simple, battle-tested, huge ecosystem</td><td><span class="pill upgrade">Upgrade</span> <span class="muted">to 5 (async error handling built in)</span></td></tr>
+    <tr><td>Prisma ORM</td><td>5.22</td><td>Type-safe database queries and migrations</td><td>Schema in one file; versioned migrations; typed results</td><td><span class="pill upgrade">Upgrade</span> <span class="muted">to 6+; major speed and size gains</span></td></tr>
+    <tr><td>Socket.IO</td><td>4.8</td><td>Real-time events with rooms and auth</td><td>Reliable reconnection and fallbacks on mobile</td><td><span class="pill keep">Keep</span> <span class="muted">add Redis adapter to scale</span></td></tr>
+    <tr><td>Passport (local, JWT, Google)</td><td>0.6</td><td>Login strategies</td><td>Plug-in auth strategies</td><td><span class="pill upgrade">Upgrade</span> <span class="muted">to 0.7</span></td></tr>
+    <tr><td>jsonwebtoken</td><td>9.0</td><td>Signs access/refresh tokens and table QR tokens</td><td>Stateless auth; works across servers</td><td><span class="pill keep">Keep</span></td></tr>
+    <tr><td>bcryptjs</td><td>3.0</td><td>Hashes and checks passwords</td><td>Pure JS, no native build</td><td><span class="pill keep">Keep</span></td></tr>
+    <tr><td>bcrypt</td><td>6.0</td><td>Also hashes passwords (user service)</td><td>Duplicate of bcryptjs; needs native compilation</td><td><span class="pill remove">Consolidate</span> <span class="muted">onto bcryptjs</span></td></tr>
+    <tr><td>Stripe SDK</td><td>12.18</td><td>Creates and verifies card payments</td><td>Market leader, strong docs</td><td><span class="pill upgrade">Upgrade</span> <span class="muted">SDK and API version are from 2022</span></td></tr>
+    <tr><td>Redis client</td><td>4.7</td><td>Caching with automatic in-memory fallback</td><td>Fast shared cache when available</td><td><span class="pill watch">Watch</span> <span class="muted">not configured in production</span></td></tr>
+    <tr><td>Multer + Cloudinary</td><td>2.0 / 2.9</td><td>Photo uploads; Cloudinary or local disk</td><td>Standard upload middleware; CDN-hosted images</td><td><span class="pill watch">Watch</span> <span class="muted">local disk is wiped on Render restarts</span></td></tr>
+    <tr><td>Nodemailer</td><td>7.0</td><td>Verification and password-reset emails</td><td>Works with any SMTP provider</td><td><span class="pill keep">Keep</span></td></tr>
+    <tr><td>qrcode</td><td>1.5</td><td>Generates table QR images</td><td>Small and reliable</td><td><span class="pill keep">Keep</span></td></tr>
+    <tr><td>express-session, body-parser, cors, dotenv</td><td>—</td><td>Sessions for OAuth, JSON parsing, cross-site rules, config</td><td>Standard Express helpers</td><td><span class="pill keep">Keep</span> <span class="muted">(body-parser is now built into Express)</span></td></tr>
+    <tr><td>archiver, zod, pg, jsqr, axios</td><td>—</td><td>archiver/zod/pg not used; jsqr only in tests; axios only for MoMo</td><td>Left over</td><td><span class="pill remove">Remove</span> <span class="muted">unused ones</span></td></tr>
+  </tbody>
+</table></div>
+
+<!-- ───────────── DATA ───────────── -->
+<h2 id="data">Data model</h2>
+<p class="sub">PostgreSQL holds everything durable. The 15 tables group into five areas.</p>
+<div class="grid g3">
+  <div class="card"><h3>People</h3><p class="muted"><code>User</code> with a role (SUPER_ADMIN, ADMIN, WAITER, KITCHEN, CUSTOMER), verification and reset tokens.</p></div>
+  <div class="card"><h3>Venue</h3><p class="muted"><code>Restaurant</code>, <code>Table</code> (with QR secret + version), <code>TableSession</code> (one visit), <code>TableSessionEvent</code> (activity timeline).</p></div>
+  <div class="card"><h3>Menu</h3><p class="muted"><code>Category</code>, <code>MenuItem</code>, <code>ModifierGroup</code>, <code>ModifierOption</code>, <code>MenuItemPhoto</code>, <code>Review</code>.</p></div>
+  <div class="card"><h3>Orders</h3><p class="muted"><code>Order</code> (one per session), <code>OrderItem</code> (price frozen at order time), <code>OrderItemModifier</code>.</p></div>
+  <div class="card"><h3>Money</h3><p class="muted"><code>Payment</code>: method, status, discount and final amount. Reports read from here.</p></div>
+  <div class="card"><h3>Why PostgreSQL</h3><p class="muted">Orders and payments need transactions (all-or-nothing). Postgres is reliable, free and scales to millions of rows. Neon adds managed backups and a free tier.</p></div>
+</div>
+
+<!-- ───────────── INFRA ───────────── -->
+<h2 id="infra">Hosting and deployment</h2>
+<div class="tablewrap"><table>
+  <thead><tr><th>Piece</th><th>Service</th><th>Why</th><th>Free-tier limits to know</th></tr></thead>
+  <tbody>
+    <tr><td>Frontend</td><td>Netlify</td><td>Global CDN for static files, HTTPS, instant rollbacks</td><td>Generous; not a constraint at this size</td></tr>
+    <tr><td>Backend</td><td>Render (blueprint <code>render.yaml</code>)</td><td>Runs a long-lived Node server, required for WebSockets</td><td>Sleeps after ~15 min idle (first request up to ~50 s); disk is temporary</td></tr>
+    <tr><td>Database</td><td>Neon PostgreSQL (US East)</td><td>Managed Postgres with branching and backups</td><td>Scales to zero when idle (short wake-up); storage cap on free tier</td></tr>
+    <tr><td>Migrations</td><td>Prisma Migrate</td><td>Every schema change is a reviewed SQL file, applied on each deploy</td><td>—</td></tr>
+    <tr><td>Source</td><td>GitHub <code>main</code></td><td>Netlify and Render both deploy from it</td><td>—</td></tr>
+  </tbody>
+</table></div>
+
+<!-- ───────────── SECURITY ───────────── -->
+<h2 id="security">Security model</h2>
+<div class="grid g2">
+  <div class="card"><h3>What is in place</h3><ul class="tight">
+    <li>Role-based access on every staff API route and every staff live feed</li>
+    <li>Short-lived access tokens (15 min) with refresh tokens</li>
+    <li>Prices computed on the server; tampered totals are ignored</li>
+    <li>Signed, versioned QR tokens; codes can be rotated per table</li>
+    <li>Orders only accepted on an open session; paid sessions can't be reused</li>
+    <li>Guests receive only their own table's events</li>
+    <li>Passwords hashed with bcrypt; secrets only in environment variables</li>
+    <li>Card data never touches the server (Stripe)</li>
+  </ul></div>
+  <div class="card"><h3>Known gaps</h3><ul class="tight">
+    <li>No rate limiting on login and public endpoints (brute-force risk)</li>
+    <li>Login tokens stored in <code>localStorage</code> (readable if an XSS bug ever appears)</li>
+    <li>QR tokens valid for 365 days; a photographed code works until rotated</li>
+    <li>No security headers middleware (e.g. Helmet: CSP, HSTS)</li>
+    <li>Request bodies are not schema-validated everywhere (zod is installed but unused)</li>
+    <li>The database password was shared in chat and should be rotated</li>
+  </ul></div>
+</div>
+
+<!-- ───────────── PERFORMANCE ───────────── -->
+<h2 id="perf">Performance analysis</h2>
+<h3>What a guest downloads on the first visit (compressed)</h3>
+<p class="sub">Total ≈ 359 KB of code + about 1.5 MB of hero photos. Pages beyond the first are loaded on demand.</p>
+<div class="card">
+  <div class="bar"><span>3D engine (Three.js)</span><div class="track"><div class="fill" style="width:100%"></div></div><span>141 KB</span></div>
+  <div class="bar"><span>App code</span><div class="track"><div class="fill" style="width:57%"></div></div><span>81 KB</span></div>
+  <div class="bar"><span>UI libraries</span><div class="track"><div class="fill" style="width:47%"></div></div><span>66 KB</span></div>
+  <div class="bar"><span>React + router</span><div class="track"><div class="fill" style="width:37%"></div></div><span>52 KB</span></div>
+  <div class="bar"><span>Styles (Tailwind)</span><div class="track"><div class="fill" style="width:13%"></div></div><span>19 KB</span></div>
+  <p class="muted" style="margin:10px 0 0">The 3D engine is 39% of the first load but is only needed when someone opens the dining hall. Loading it on demand would make the first screen noticeably faster on mobile data.</p>
+</div>
+
+<h3>Loaded only when needed</h3>
+<div class="card">
+  <div class="bar"><span>Charts (admin)</span><div class="track"><div class="fill alt" style="width:78%"></div></div><span>110 KB</span></div>
+  <div class="bar"><span>PDF bills</span><div class="track"><div class="fill alt" style="width:86%"></div></div><span>121 KB</span></div>
+  <div class="bar"><span>Screenshot to PDF</span><div class="track"><div class="fill alt" style="width:32%"></div></div><span>45 KB</span></div>
+</div>
+
+<h3>Where time goes on a request</h3>
+<div class="grid g3">
+  <div class="card"><b>Cold start</b><p class="muted">Free Render sleeps when idle: the first request after a break can take 30–60 s. A paid instance ($7/month) removes this entirely.</p></div>
+  <div class="card"><b>Server ↔ database distance</b><p class="muted">The database is in US East (Ohio). Placing the Render server in the same region (<code>region: ohio</code>) cuts each query's round trip; an order runs about 8 sequential queries.</p></div>
+  <div class="card"><b>Guest ↔ server distance</b><p class="muted">Guests in India reach US servers in about 250 ms per round trip. For an Indian restaurant, hosting both in Singapore or Mumbai would roughly halve page and order times.</p></div>
+</div>
+<div class="callout"><b>Bottom line today:</b> comfortably fast for one restaurant with dozens of simultaneous guests. The main felt delays come from free-tier sleeping and geographic distance, not from the code.</div>
+
+<!-- ───────────── FUTURE ───────────── -->
+<h2 id="future">Future feasibility and scaling</h2>
+<p class="sub">How the current design holds up as usage grows, and what changes at each stage.</p>
+<div class="tablewrap"><table>
+  <thead><tr><th>Stage</th><th>Load</th><th>Works as is?</th><th>What to change</th></tr></thead>
+  <tbody>
+    <tr><td>Pilot</td><td>1 restaurant, &lt;50 guests at once</td><td><span class="pill keep">Yes</span></td><td>Move off free tiers to stop cold starts; add Cloudinary so photos persist</td></tr>
+    <tr><td>Growing</td><td>1–5 restaurants, a few hundred guests at once</td><td><span class="pill watch">Mostly</span></td><td>Add Redis (shared cache, rate limiting), co-locate server and database, lazy-load 3D, add monitoring and error tracking</td></tr>
+    <tr><td>Multi-branch</td><td>10+ restaurants, thousands at once</td><td><span class="pill upgrade">Needs work</span></td><td>Run 2+ server instances with the Socket.IO Redis adapter; scope all data by <code>restaurantId</code> (the schema has a Restaurant model, but queries and the admin assume one restaurant); database connection pooling; background job queue for emails and reports</td></tr>
+    <tr><td>SaaS platform</td><td>Many independent restaurants</td><td><span class="pill upgrade">Redesign parts</span></td><td>Full multi-tenancy (per-restaurant admins, billing, custom domains), audit logs, data retention policy, load testing</td></tr>
+  </tbody>
+</table></div>
+
+<h3>Long-term health of the stack</h3>
+<div class="grid g3">
+  <div class="card"><div class="score"><b>Strong</b></div><p class="muted">React, TypeScript, Vite, Tailwind, Node.js, Express, PostgreSQL, Prisma and Socket.IO are all mainstream, actively maintained and widely known. Hiring and support will not be a problem.</p></div>
+  <div class="card"><div class="score"><b>Plan upgrades</b></div><p class="muted">Express 4 → 5, Prisma 5 → 6+, React 18 → 19, Stripe SDK 12 → current, Passport 0.6 → 0.7, Recharts 2 → 3. None are urgent; each is a contained change.</p></div>
+  <div class="card"><div class="score"><b>Replace eventually</b></div><p class="muted">html5-qrcode (unmaintained): the app already prefers the browser's built-in barcode reader. MoMo payment (Vietnam-only, unused UI): remove or replace with UPI/Razorpay for India.</p></div>
+</div>
+
+<!-- ───────────── ACTIONS ───────────── -->
+<h2 id="actions">Recommended action plan</h2>
+<div class="tablewrap"><table>
+  <thead><tr><th>Priority</th><th>Action</th><th>Benefit</th><th>Effort</th></tr></thead>
+  <tbody>
+    <tr><td>Now</td><td>Rotate the Neon database password</td><td>Closes the exposed credential</td><td>5 min</td></tr>
+    <tr><td>Now</td><td>Set Render <code>region: ohio</code> (same as the database)</td><td>Faster every query</td><td>5 min</td></tr>
+    <tr><td>Now</td><td>Add Cloudinary keys</td><td>Uploaded photos survive restarts</td><td>10 min</td></tr>
+    <tr><td>Soon</td><td>Rate-limit login and public endpoints; add Helmet security headers</td><td>Blocks brute force and common attacks</td><td>Half a day</td></tr>
+    <tr><td>Soon</td><td>Load the 3D dining hall on demand; serve hero photos as resized WebP</td><td>~40% smaller first load; ~70% lighter images</td><td>Half a day</td></tr>
+    <tr><td>Soon</td><td>Remove unused packages (Redux, Chart.js, archiver, zod, pg, bcrypt duplicate)</td><td>Smaller installs and bundles, fewer security alerts</td><td>1–2 hours</td></tr>
+    <tr><td>Before going live</td><td>Paid Render instance + Redis; uptime and error monitoring</td><td>No cold starts; shared cache; alerts when something breaks</td><td>1 day</td></tr>
+    <tr><td>Before going live</td><td>Validate all request bodies with zod; consider httpOnly cookies for tokens</td><td>Stronger input safety and token protection</td><td>2–3 days</td></tr>
+    <tr><td>When adding branches</td><td>Socket.IO Redis adapter, multi-instance, per-restaurant data scoping</td><td>Horizontal scale and multi-branch support</td><td>1–2 weeks</td></tr>
+  </tbody>
+</table></div>
+
+<footer>
+  Generated from the Smart Restaurant codebase (frontend/ and backend/ package manifests, Prisma schema, production build output and live end-to-end tests). Versions are the installed versions; bundle sizes are gzip-compressed sizes of the current production build.
+</footer>
+</div>
+</body>
+</html>

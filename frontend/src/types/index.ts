@@ -52,6 +52,18 @@ export interface Table {
     capacity: number;
     isActive: boolean;
     isOccupied?: boolean;
+    /** Admin booking flag */
+    isReserved?: boolean;
+    /** Live availability from the API */
+    status?: TableStatus;
+    /** Admin listing only: the open session, if guests are seated */
+    openSession?: { id: string; startedAt: string; order?: { id: string; status: string; totalAmount: number } | null } | null;
     qrCodeUrl?: string;
     restaurantId: string;
 }
+
+export type TableStatus = 'AVAILABLE' | 'BOOKED' | 'OCCUPIED';
+
+/** Availability for any table object (falls back for older API responses) */
+export const tableStatusOf = (t: Pick<Table, 'status' | 'isOccupied' | 'isReserved' | 'isActive'>): TableStatus =>
+    t.status ?? (t.isReserved ? 'BOOKED' : t.isOccupied ?? !t.isActive ? 'OCCUPIED' : 'AVAILABLE');

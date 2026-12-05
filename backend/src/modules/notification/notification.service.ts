@@ -265,6 +265,15 @@ export const notifyStaffNewOrderPayload = (order: unknown) => {
 };
 
 /**
+ * Table availability changed (booked / released / seated / checked out).
+ * Broadcast to every connected client so open floor plans refresh live.
+ */
+export const notifyTablesChanged = (data: { tableId?: string; reason: string }) => {
+  if (!io) return;
+  io.emit('tables_updated', { ...data, timestamp: new Date().toISOString() });
+};
+
+/**
  * Session closed (paid / checked out): log every device at the table out, and update staff views
  */
 export const notifySessionClosed = (data: {
@@ -281,6 +290,7 @@ export const notifySessionClosed = (data: {
   io.to([rooms.WAITER, rooms.ADMIN]).emit('table_session_closed', payload);
   // Nobody should keep receiving this table's events
   io.in(`session_${data.tableSessionId}`).socketsLeave(`session_${data.tableSessionId}`);
+  notifyTablesChanged({ tableId: data.tableId, reason: 'SESSION_CLOSED' });
 };
 
 export default {
@@ -296,4 +306,5 @@ export default {
   notifyBillRequested,
   notifyStaffNewOrderPayload,
   notifySessionClosed,
+  notifyTablesChanged,
 };

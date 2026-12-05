@@ -5,9 +5,10 @@ import { API_BASE_URL } from '../../api/axiosClient';
 import { useAuthStore } from '../../store/useAuthStore';
 import {
   Mail, Lock, Eye, EyeOff, User, Sparkles,
-  ArrowRight, ShieldCheck, Utensils, Star, Flame, ArrowLeft
+  ArrowRight, ShieldCheck, Star, Flame, ArrowLeft
 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import BrandLogo, { BRAND } from '../../components/brand/BrandLogo';
 
 export const LoginPage = () => {
   const navigate = useNavigate();
@@ -93,12 +94,7 @@ export const LoginPage = () => {
       {/* Top Bar */}
       <header className="relative z-20 px-4 md:px-12 py-4 flex items-center justify-between border-b border-white/5 bg-[#0a0c10]/80 backdrop-blur-md">
         <Link to="/" className="flex items-center gap-2 group">
-          <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-orange-600 to-amber-500 flex items-center justify-center text-white font-black shadow-md shadow-orange-500/20 group-hover:scale-105 transition-transform">
-            <Utensils size={16} />
-          </div>
-          <span className="font-black text-lg text-white tracking-tight">
-            Smart<span className="text-orange-500">Food</span>
-          </span>
+          <BrandLogo size="sm" className="group-hover:scale-[1.03] transition-transform" />
         </Link>
 
         <Link
@@ -369,7 +365,7 @@ export const LoginPage = () => {
 
       {/* Footer */}
       <footer className="relative z-10 py-3 text-center text-[11px] text-gray-500 font-medium">
-        © 2026 SmartFood 3D Systems · All rights reserved.
+        © 2026 {BRAND.name} · All rights reserved.
       </footer>
     </div>
   );

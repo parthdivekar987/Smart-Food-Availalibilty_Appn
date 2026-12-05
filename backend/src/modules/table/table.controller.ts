@@ -107,3 +107,25 @@ export const verifyQRToken = async (req: Request, res: Response) => {
     res.status(400).json({ message: error.message });
   }
 };
+
+// Mark table booked / free (Admin)
+export const setTableReserved = async (req: Request, res: Response) => {
+  try {
+    const { reserved } = req.body || {};
+    if (typeof reserved !== "boolean") return res.status(400).json({ message: "reserved must be true or false" });
+    const table = await tableService.setTableReserved(req.params.id, reserved);
+    res.json({ data: table, message: reserved ? `${table.name} marked as booked` : `${table.name} is free again` });
+  } catch (error: any) {
+    res.status(400).json({ message: error.message });
+  }
+};
+
+// Release table: close open session + clear booking (Admin / Waiter)
+export const releaseTable = async (req: Request, res: Response) => {
+  try {
+    const result = await tableService.releaseTable(req.params.id, (req.user as any)?.fullName || null);
+    res.json({ data: result, message: "Table released" });
+  } catch (error: any) {
+    res.status(400).json({ message: error.message });
+  }
+};

@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { io, Socket } from 'socket.io-client';
 import toast from 'react-hot-toast';
-import { BACKEND_ORIGIN } from '../api/axiosClient';
+import { SOCKET_ORIGIN } from '../api/axiosClient';
 
 // Notification types
 export interface OrderNotification {
@@ -36,7 +36,12 @@ interface SocketState {
   onOrderStatusChange: (callback: (data: OrderNotification) => void) => () => void;
 }
 
-const SOCKET_URL = BACKEND_ORIGIN;
+const SOCKET_URL = SOCKET_ORIGIN;
+/** Polling to another site is subject to CORS; a WebSocket is not, so use only that cross-site */
+const SOCKET_TRANSPORTS: string[] =
+  SOCKET_URL && typeof window !== 'undefined' && new URL(SOCKET_URL, window.location.href).origin !== window.location.origin
+    ? ['websocket']
+    : ['websocket', 'polling'];
 
 const STAFF_ROLES = ['WAITER', 'KITCHEN', 'ADMIN', 'SUPER_ADMIN'];
 type JoinRequest = { role: string; tableSessionId?: string };
@@ -58,7 +63,7 @@ export const useSocketStore = create<SocketState>((set, get) => ({
     if (get().socket?.connected) return;
 
     const socket = io(SOCKET_URL, {
-      transports: ['websocket', 'polling'],
+      transports: SOCKET_TRANSPORTS,
     });
 
     socket.on('connect', () => {

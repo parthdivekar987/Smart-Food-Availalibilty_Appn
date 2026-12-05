@@ -7,6 +7,7 @@ export interface SessionEvent {
   tableName?: string;
   type:
     | 'SESSION_STARTED'
+    | 'GUEST_CHECKED_IN'
     | 'CART_ITEM_ADDED'
     | 'ORDER_PLACED'
     | 'STAFF_ADDED_ITEMS'
@@ -26,6 +27,7 @@ export interface LiveSession {
   lastActivityAt: string;
   table: { id: string; name: string; capacity: number };
   waiter: { id: string; fullName: string } | null;
+  guests?: { name: string | null; email: string; visitCount: number; marketingOptIn: boolean }[];
   order: {
     id: string;
     status: string;

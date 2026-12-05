@@ -18,11 +18,11 @@ const optionalAuth = (req: Request, res: Response, next: NextFunction) => {
 // No authentication required for these routes
 
 // Start table session (Guest scans QR code)
-router.post("/session", guestController.startSession);
+router.post("/session", optionalAuth, guestController.startSession);
 
 // Floor plan + walk-in seating (no QR)
 router.get("/tables", guestController.getPublicTables);
-router.post("/walk-in", guestController.startWalkInSession);
+router.post("/walk-in", optionalAuth, guestController.startWalkInSession);
 
 // Get all categories
 router.get("/categories", guestController.getCategories);

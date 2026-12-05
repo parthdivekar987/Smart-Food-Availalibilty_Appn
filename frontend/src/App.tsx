@@ -29,6 +29,7 @@ const AdminTablePage = lazy(() => import('./pages/admin/AdminTablePage'));
 const CategoryPage = lazy(() => import('./pages/admin/AdminCategoryPage'));
 const AdminOrdersPage = lazy(() => import('./pages/admin/AdminOrdersPage'));
 const AdminLiveTablesPage = lazy(() => import('./pages/admin/AdminLiveTablesPage'));
+const AdminGuestsPage = lazy(() => import('./pages/admin/AdminGuestsPage'));
 const AdminUsersPage = lazy(() => import('./pages/admin/AdminUsersPage'));
 const AdminEmployeesPage = lazy(() => import('./pages/admin/AdminEmployeesPage'));
 
@@ -92,6 +93,7 @@ function App() {
             <Route path="tables" element={<AdminTablePage />} />
             <Route path="orders" element={<AdminOrdersPage />} />
             <Route path="live" element={<AdminLiveTablesPage />} />
+            <Route path="guests" element={<AdminGuestsPage />} />
             <Route path="users" element={<AdminUsersPage />} />
             <Route path="employees" element={<AdminEmployeesPage />} />
           </Route>

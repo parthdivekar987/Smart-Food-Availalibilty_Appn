@@ -7,9 +7,24 @@
 [build.environment]
   # Vite 7 needs Node 20.19+
   NODE_VERSION = "22"
-  # Public backend (Render service from render.yaml). Override in Netlify > Environment variables if it differs.
-  VITE_API_BASE_URL = "https://smartfood-restaurant-api-pd.onrender.com/api/v1"
-  VITE_FRONTEND_URL = "https://delicate-gaufre-bdd7c8.netlify.app"
+  # API calls go to this same site and are forwarded to the backend (see the redirects below and
+  # frontend/public/_redirects), so the app works on any Netlify address without CORS changes.
+  VITE_API_BASE_URL = "/api/v1"
+  # Live updates (WebSocket) can't be proxied by Netlify, so they connect to the backend directly.
+  VITE_SOCKET_URL = "https://smartfood-restaurant-api-pd.onrender.com"
+
+# Forward the API and uploaded photos to the backend (Render service from render.yaml)
+[[redirects]]
+  from = "/api/*"
+  to = "https://smartfood-restaurant-api-pd.onrender.com/api/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/uploads/*"
+  to = "https://smartfood-restaurant-api-pd.onrender.com/uploads/:splat"
+  status = 200
+  force = true
 
 # Single-page app: let React Router handle every path (fixes 404 on refresh / deep links)
 [[redirects]]

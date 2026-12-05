@@ -40,6 +40,14 @@ export const tableApi = {
         return axiosClient.get<{ data: { id: string, name: string, capacity: number, qrDataUrl: string }[] }>("/tables/qrs/all")
     },
 
+    // 6.2 Mark a table booked / free (guests see BOOKED tables but cannot pick them)
+    setReserved: (id: string, reserved: boolean) =>
+        axiosClient.patch<{ message: string }>(`/tables/${id}/reservation`, { reserved }),
+
+    // 6.3 Release a table: close its open session (guests logged out) and clear the booking
+    releaseTable: (id: string) =>
+        axiosClient.post<{ message: string; data: { closedSessions: number; unpaidOrders: number } }>(`/tables/${id}/release`),
+
     // 7. Delete Table
     // Response: { message: string }
     deleteTable: (id: string) => {

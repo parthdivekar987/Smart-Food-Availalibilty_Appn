@@ -18,13 +18,19 @@ class EmailService {
     });
   }
 
-  async sendEmail(to: string, subject: string, html: string) {
+  /** True when SMTP credentials are configured */
+  isConfigured() {
+    return Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS);
+  }
+
+  async sendEmail(to: string, subject: string, html: string, headers?: Record<string, string>) {
     try {
       const info = await this.transporter.sendMail({
-        from: `"${process.env.APP_NAME || "Smart Restaurant"}" <${process.env.SMTP_USER}>`,
+        from: `"${process.env.APP_NAME || "Tablely"}" <${process.env.SMTP_USER}>`,
         to,
         subject,
         html,
+        headers,
       });
       console.log("Message sent: %s", info.messageId);
       return info;
@@ -39,7 +45,7 @@ class EmailService {
     const subject = "Verify Your Email Address";
     const html = `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-        <h2>Welcome to Smart Restaurant!</h2>
+        <h2>Welcome to ${process.env.APP_NAME || "Tablely"}!</h2>
         <p>Please click the button below to verify your email address:</p>
         <a href="${verificationUrl}" style="display: inline-block; padding: 10px 20px; background-color: #ff6b00; color: white; text-decoration: none; border-radius: 5px; font-weight: bold;">Verify Email</a>
         <p>Or copy this link to your browser:</p>

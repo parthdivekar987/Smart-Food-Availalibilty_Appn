@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { buildDiningTable, animateDiningScene } from './realisticDining';
-import { Table } from '../../types';
+import { Table, tableStatusOf } from '../../types';
 import { Layers, Compass, Eye, Users, QrCode, CheckCircle2, Clock, Sparkles } from 'lucide-react';
 
 interface Restaurant3DFloorPlanProps {
@@ -114,8 +114,10 @@ function createEveningCityscapeTexture(): THREE.CanvasTexture {
   return texture;
 }
 
-/** Live occupancy when provided by the API, otherwise inactive tables count as unavailable */
-const isTableOccupied = (t: Table) => (t as any).isOccupied ?? !t.isActive;
+/** Live availability from the API (AVAILABLE / BOOKED / OCCUPIED) */
+const isTableOccupied = (t: Table) => tableStatusOf(t) !== 'AVAILABLE';
+const STATUS_LABEL = { AVAILABLE: 'Available · Tap to sit here', BOOKED: 'Booked', OCCUPIED: 'Occupied' } as const;
+const STATUS_DOT = { AVAILABLE: 'bg-emerald-400', BOOKED: 'bg-rose-400', OCCUPIED: 'bg-amber-400' } as const;
 
 export const Restaurant3DFloorPlan: React.FC<Restaurant3DFloorPlanProps> = ({
   tables,
@@ -347,6 +349,7 @@ export const Restaurant3DFloorPlan: React.FC<Restaurant3DFloorPlanProps> = ({
       const { group: furniture, hitTargets } = buildDiningTable({
         capacity: table.capacity,
         occupied: isTableOccupied(table),
+        booked: tableStatusOf(table) === 'BOOKED',
         selected: table.id === selectedTableId,
       });
       tableGroup.add(furniture);
@@ -492,8 +495,9 @@ export const Restaurant3DFloorPlan: React.FC<Restaurant3DFloorPlanProps> = ({
     };
   }, [displayTables, cameraView, selectedTableId]);
 
-  const occupiedCount = displayTables.filter(isTableOccupied).length;
-  const activeCount = displayTables.length - occupiedCount;
+  const bookedCount = displayTables.filter((t) => tableStatusOf(t) === 'BOOKED').length;
+  const occupiedCount = displayTables.filter((t) => tableStatusOf(t) === 'OCCUPIED').length;
+  const activeCount = displayTables.length - occupiedCount - bookedCount;
 
   return (
     <div className="relative w-full rounded-3xl overflow-hidden bg-[#0a0c10] border border-white/10 shadow-2xl select-none">
@@ -526,6 +530,12 @@ export const Restaurant3DFloorPlan: React.FC<Restaurant3DFloorPlanProps> = ({
               <span className="w-2 h-2 rounded-full bg-amber-400" />
               {occupiedCount} Occupied
             </span>
+            {bookedCount > 0 && (
+              <span className="flex items-center gap-1.5 text-rose-400 font-bold">
+                <span className="w-2 h-2 rounded-full bg-rose-400" />
+                {bookedCount} Booked
+              </span>
+            )}
           </div>
 
           <div className="bg-[#111827]/90 backdrop-blur-md p-1 rounded-xl border border-white/10 flex flex-wrap items-center gap-1">
@@ -595,11 +605,11 @@ export const Restaurant3DFloorPlan: React.FC<Restaurant3DFloorPlanProps> = ({
       {/* Hovered or Selected Table Info Tooltip */}
       {hoveredTable && (
         <div className="absolute bottom-4 left-4 z-20 bg-[#111827]/95 backdrop-blur-md border border-orange-500/40 px-4 py-2.5 rounded-2xl shadow-2xl flex items-center gap-3 pointer-events-none animate-in fade-in zoom-in-95">
-          <div className={`w-3 h-3 rounded-full animate-pulse ${isTableOccupied(hoveredTable) ? 'bg-amber-400' : 'bg-emerald-400'}`} />
+          <div className={`w-3 h-3 rounded-full animate-pulse ${STATUS_DOT[tableStatusOf(hoveredTable)]}`} />
           <div>
             <p className="text-xs font-black text-white">{hoveredTable.name}</p>
             <p className="text-[10px] text-orange-400 font-bold">
-              {hoveredTable.capacity} seats · {isTableOccupied(hoveredTable) ? 'Occupied' : 'Available · Tap to sit here'}
+              {hoveredTable.capacity} seats · {STATUS_LABEL[tableStatusOf(hoveredTable)]}
             </p>
           </div>
         </div>

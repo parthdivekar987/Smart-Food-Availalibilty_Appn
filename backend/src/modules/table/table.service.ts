@@ -3,6 +3,8 @@ import QRCode from "qrcode";
 import crypto from "crypto";
 import jwt from "jsonwebtoken";
 import prisma from "../../shared/config/prisma.client";
+import { notifyTablesChanged } from "../notification/notification.service";
+import { finalizeClosedSession } from "../session/session.service";
 
 // 1. Create Table
 export const createTable = async (name: string, capacity: number, restaurantId?: string) => {
@@ -79,14 +81,26 @@ export const verifyQRToken = async (tableId: string, token: string) => {
 export const getTables = async () => {
     const tables = await prisma.table.findMany({
         orderBy: { name: 'asc' },
-        include: { waiter: true }
+        include: {
+            waiter: true,
+            sessions: {
+                where: { status: 'OPEN' },
+                select: { id: true, startedAt: true, order: { select: { id: true, status: true, totalAmount: true } } },
+                take: 1,
+            },
+        }
     });
 
-    // Append QR Code URL to each table
-    return tables.map(table => ({
-        ...table,
-        qrCodeUrl: generateTableQRUrl(table)
-    }));
+    // Append QR Code URL and live availability to each table
+    return tables.map(({ sessions, ...table }) => {
+        const open = sessions[0] || null;
+        return {
+            ...table,
+            status: open ? 'OCCUPIED' : table.isReserved ? 'BOOKED' : 'AVAILABLE',
+            openSession: open,
+            qrCodeUrl: generateTableQRUrl(table)
+        };
+    });
 };
 
 // 3. Get Table By ID
@@ -225,3 +239,34 @@ export const getAllTableQRImages = async () => {
     return finalResults;
 };
 
+
+// 10. Mark a table booked / free (reservation flag the guest floor plan shows)
+export const setTableReserved = async (id: string, reserved: boolean) => {
+    const table = await prisma.table.update({
+        where: { id },
+        data: { isReserved: reserved, reservedAt: reserved ? new Date() : null },
+    });
+    notifyTablesChanged({ tableId: id, reason: reserved ? 'BOOKED' : 'UNBOOKED' });
+    return table;
+};
+
+// 11. Release a table: close any open session (guests logged out) and clear its booking
+export const releaseTable = async (id: string, closedBy: string | null = null) => {
+    const table = await prisma.table.findUnique({ where: { id } });
+    if (!table) throw new Error('Table not found');
+
+    const open = await prisma.tableSession.findMany({
+        where: { tableId: id, status: 'OPEN' },
+        select: { id: true, order: { select: { status: true } } },
+    });
+    for (const s of open) {
+        await prisma.tableSession.update({ where: { id: s.id }, data: { status: 'CLOSED', endedAt: new Date() } });
+        await finalizeClosedSession({ tableSessionId: s.id, reason: 'CLOSED_BY_STAFF', closedBy });
+    }
+    if (table.isReserved) {
+        await prisma.table.update({ where: { id }, data: { isReserved: false, reservedAt: null } });
+    }
+    notifyTablesChanged({ tableId: id, reason: 'RELEASED' });
+    const unpaid = open.filter((s) => s.order && !['COMPLETED', 'CANCELLED'].includes(s.order.status)).length;
+    return { closedSessions: open.length, unpaidOrders: unpaid };
+};

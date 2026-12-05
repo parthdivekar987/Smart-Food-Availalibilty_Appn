@@ -8,6 +8,7 @@ import {
 import toast from 'react-hot-toast';
 import { useSessionStore } from '../../store/useSessionStore';
 import { formatCurrency, computeBill, TAX_RATE } from '../../utils/formatCurrency';
+import { BrandMark, BRAND } from '../brand/BrandLogo';
 
 interface BillInvoiceCardProps {
   orderId: string;
@@ -19,6 +20,8 @@ interface BillInvoiceCardProps {
   isRequestingBill?: boolean;
   /** Open the real online (Stripe) checkout */
   onPayOnline?: () => void;
+  /** How online payment is described, e.g. "card" or "UPI / Card" */
+  payLabel?: string;
   /** Order has been paid / completed */
   isPaid?: boolean;
 }
@@ -32,6 +35,7 @@ export const BillInvoiceCard: React.FC<BillInvoiceCardProps> = ({
   onRequestBill,
   isRequestingBill = false,
   onPayOnline,
+  payLabel = 'card',
   isPaid = false,
 }) => {
   const [showItemDetails, setShowItemDetails] = useState(true);
@@ -82,15 +86,13 @@ export const BillInvoiceCard: React.FC<BillInvoiceCardProps> = ({
           <div className="flex items-start justify-between gap-3">
             <div>
               <div className="flex items-center gap-2 mb-1">
-                <span className="w-8 h-8 rounded-xl bg-orange-600 text-white flex items-center justify-center font-black text-sm shadow-md shadow-orange-500/20">
-                  SR
-                </span>
+                <BrandMark size={32} />
                 <div>
                   <h3 className="font-black text-gray-900 text-base sm:text-lg leading-tight tracking-tight">
-                    Smart Restaurant
+                    {BRAND.name}
                   </h3>
                   <p className="text-[10px] text-gray-500 font-semibold tracking-wider uppercase">
-                    3D Gastronomy • Tax Invoice
+                    {BRAND.tagline} • Tax Invoice
                   </p>
                 </div>
               </div>
@@ -274,7 +276,7 @@ export const BillInvoiceCard: React.FC<BillInvoiceCardProps> = ({
                 className="w-full py-3 px-4 rounded-2xl font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg transition-all active:scale-95 bg-gradient-to-r from-indigo-600 to-violet-700 hover:brightness-110 text-white shadow-indigo-500/25 disabled:opacity-50"
               >
                 <CreditCard size={16} />
-                <span>Pay {formatCurrency(grandTotal)} by card</span>
+                <span>Pay {formatCurrency(grandTotal)} by {payLabel}</span>
               </button>
 
               <button

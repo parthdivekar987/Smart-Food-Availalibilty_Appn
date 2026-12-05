@@ -1,4 +1,5 @@
 import axiosClient from './axiosClient';
+import type { GuestIdentity } from '../store/useGuestProfileStore';
 
 export interface PublicTable {
   id: string;
@@ -6,6 +7,8 @@ export interface PublicTable {
   capacity: number;
   isActive: boolean;
   isOccupied: boolean;
+  isReserved?: boolean;
+  status?: 'AVAILABLE' | 'BOOKED' | 'OCCUPIED';
   restaurantId: string;
 }
 
@@ -17,12 +20,12 @@ export interface WalkInResponse {
 
 export const guestApi = {
   /** Start (or resume) a session from a scanned table QR code */
-  startSession: (tableId: string, token: string) =>
-    axiosClient.post('/guest/session', { tableId, token }),
+  startSession: (tableId: string, token: string, guest?: GuestIdentity | null) =>
+    axiosClient.post('/guest/session', { tableId, token, guest: guest || undefined }),
 
   /** Seat a walk-in guest without a QR code (first free table if tableId is omitted) */
-  startWalkIn: (tableId?: string) =>
-    axiosClient.post('/guest/walk-in', { tableId }) as unknown as Promise<WalkInResponse>,
+  startWalkIn: (tableId?: string, guest?: GuestIdentity | null) =>
+    axiosClient.post('/guest/walk-in', { tableId, guest: guest || undefined }) as unknown as Promise<WalkInResponse>,
 
   /** Is this table session still open? (detects checkout that happened while offline) */
   getSessionStatus: (sessionId: string) =>

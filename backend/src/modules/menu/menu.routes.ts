@@ -8,7 +8,9 @@ import { redisService } from "../../shared/services/redis.service";
 
 export const menuRouter = Router();
 
-menuRouter.use(authMiddleware);
+// Reading the menu is public (landing page gallery, guests before/after a QR session);
+// every change (POST/PATCH/PUT/DELETE) still needs a staff login, plus the role guards below.
+menuRouter.use((req, res, next) => (req.method === "GET" || req.method === "HEAD" ? next() : authMiddleware(req, res, next)));
 
 // ==================== CATEGORY ROUTES ====================
 menuRouter.post(

@@ -5,7 +5,7 @@ import { useSessionStore } from '../store/useSessionStore';
 import { Star, MessageSquarePlus, ChevronDown, Box, Sparkles, Image as ImageIcon } from 'lucide-react';
 import { guestApi } from '../api/guestApi';
 import { toast } from 'react-hot-toast';
-import Dish3DViewer from './3d/Dish3DViewer';
+import DishModelViewer from './3d/DishModelViewer';
 import { formatCurrency } from '../utils/formatCurrency';
 
 interface Props {
@@ -131,10 +131,10 @@ export default function ItemModal({ item, relatedItems = [], onSelectRelated, on
       <div className="bg-white rounded-2xl max-w-md w-full p-0 flex flex-col max-h-[90vh] shadow-2xl overflow-hidden">
 
         {/* Header Image & 3D Viewer & Close */}
-        <div className="relative w-full h-56 bg-gray-900 flex-shrink-0 overflow-hidden">
+        <div className={`relative w-full ${viewMode === '3D' ? 'h-72 sm:h-80' : 'h-56'} bg-gray-900 flex-shrink-0 overflow-hidden transition-[height] duration-300`}>
           {viewMode === '3D' ? (
             <div className="w-full h-full relative">
-              <Dish3DViewer item={item} inline={true} />
+              <DishModelViewer item={item} />
             </div>
           ) : (
             item.photos && item.photos.length > 0 ? (

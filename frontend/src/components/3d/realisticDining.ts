@@ -343,6 +343,8 @@ const buildPendant = (dropTo: number) => {
 export interface DiningTableOptions {
   capacity: number;
   occupied: boolean;
+  /** Reserved by staff: empty place settings, rose halo */
+  booked?: boolean;
   selected: boolean;
 }
 
@@ -354,9 +356,9 @@ export interface DiningTableResult {
 
 /**
  * Builds a complete dining table: furniture, chairs, place settings, centrepiece,
- * pendant lamp, and a soft floor status halo (green = free, amber = occupied).
+ * pendant lamp, and a soft floor status halo (green = free, rose = booked, amber = occupied).
  */
-export function buildDiningTable({ capacity, occupied, selected }: DiningTableOptions): DiningTableResult {
+export function buildDiningTable({ capacity, occupied, booked = false, selected }: DiningTableOptions): DiningTableResult {
   const m = mats();
   const group = new THREE.Group();
   const hitTargets: THREE.Object3D[] = [];
@@ -386,7 +388,7 @@ export function buildDiningTable({ capacity, occupied, selected }: DiningTableOp
       seatSpots.push([Math.sin(a), Math.cos(a), a]);
     }
     seatSpots.forEach(([sx, sz, a], i) => {
-      const setting = buildPlaceSetting(occupied && i % 3 !== 2);
+      const setting = buildPlaceSetting(occupied && !booked && i % 3 !== 2);
       setting.position.set(sx * (R - 0.42), TABLE_TOP_Y, sz * (R - 0.42));
       setting.rotation.y = a;
       group.add(setting);
@@ -431,7 +433,7 @@ export function buildDiningTable({ capacity, occupied, selected }: DiningTableOp
       seatSpots.push([x, side, side === 1 ? 0 : Math.PI]);
     }
     seatSpots.forEach(([x, side, a], i) => {
-      const setting = buildPlaceSetting(occupied && i % 3 !== 2);
+      const setting = buildPlaceSetting(occupied && !booked && i % 3 !== 2);
       setting.position.set(x, TABLE_TOP_Y, side * (D / 2 - 0.42));
       setting.rotation.y = a;
       group.add(setting);
@@ -452,7 +454,7 @@ export function buildDiningTable({ capacity, occupied, selected }: DiningTableOp
   shadowAll(group);
 
   // Soft availability halo on the floor (not a shadow caster)
-  const haloColor = selected ? 0xff7a1a : occupied ? 0xf59e0b : 0x10b981;
+  const haloColor = selected ? 0xff7a1a : booked ? 0xf43f5e : occupied ? 0xf59e0b : 0x10b981;
   const halo = new THREE.Mesh(
     new THREE.RingGeometry(round ? 2.25 : 1.9, round ? 2.4 : 2.02, 64),
     new THREE.MeshBasicMaterial({ color: haloColor, transparent: true, opacity: selected ? 0.9 : 0.45, side: THREE.DoubleSide })
