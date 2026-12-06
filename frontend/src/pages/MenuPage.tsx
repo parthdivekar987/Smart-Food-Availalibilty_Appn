@@ -3,7 +3,7 @@ import { APP_EVENTS, onAppEvent } from '../utils/appEvents';
 import { useSearchParams, Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  Search, ChefHat, ShoppingBag, FilterX, TrendingUp, Compass, Box, X,
+  Search, ChefHat, ShoppingBag, FilterX, TrendingUp, Compass, Images, X,
   LayoutGrid, List, Star, Zap
 } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -412,9 +412,9 @@ export default function MenuPage() {
                         Chef's ⭐
                       </div>
                     )}
-                    {!isUnavailable && (
-                      <div className="absolute bottom-2 right-2 bg-black/75 backdrop-blur-sm text-amber-300 text-[9px] font-black px-2 py-0.5 rounded-lg flex items-center gap-1 border border-amber-400/20 shadow-sm">
-                        <Box size={10} className="animate-pulse" /> <span>3D</span>
+                    {(item.photos?.length ?? 0) > 1 && (
+                      <div className="absolute bottom-2 right-2 bg-black/70 backdrop-blur-sm text-white text-[9px] font-black px-2 py-0.5 rounded-lg flex items-center gap-1 shadow-sm">
+                        <Images size={10} /> <span>{item.photos!.length}</span>
                       </div>
                     )}
                     {item.status === 'SOLD_OUT' && (
@@ -438,9 +438,9 @@ export default function MenuPage() {
                             setSelectedItem(item);
                           }}
                           className="px-2 py-1 bg-amber-500/10 hover:bg-amber-500/20 text-amber-800 text-[10px] font-black rounded-lg flex items-center gap-1 border border-amber-500/20 transition-all active:scale-95"
-                          title="View dish in interactive 3D"
+                          title="See photos and details"
                         >
-                          <Box size={11} className="text-amber-600" />
+                          <Images size={11} className="text-amber-600" />
                           <span>View Food</span>
                         </button>
                         {!isUnavailable && (
@@ -483,9 +483,9 @@ export default function MenuPage() {
                       ⭐
                     </div>
                   )}
-                  {!isUnavailable && (
-                    <div className="absolute bottom-1 right-1 bg-black/75 backdrop-blur-sm text-amber-300 text-[8px] font-black px-1.5 py-0.5 rounded flex items-center gap-0.5 border border-amber-400/20">
-                      <Box size={9} /><span>3D</span>
+                  {(item.photos?.length ?? 0) > 1 && (
+                    <div className="absolute bottom-1 right-1 bg-black/70 backdrop-blur-sm text-white text-[8px] font-black px-1.5 py-0.5 rounded flex items-center gap-0.5">
+                      <Images size={9} /><span>{item.photos!.length}</span>
                     </div>
                   )}
                   {item.status === 'SOLD_OUT' && (
@@ -547,7 +547,7 @@ export default function MenuPage() {
                         }}
                         className="px-2.5 py-1.5 bg-gradient-to-r from-amber-50 to-orange-50 hover:from-amber-100 hover:to-orange-100 text-orange-700 text-xs font-black rounded-xl flex items-center gap-1.5 border border-orange-200/80 shadow-xs active:scale-95 transition-all"
                       >
-                        <Box size={13} className="text-orange-600 animate-pulse" />
+                        <Images size={13} className="text-orange-600" />
                         <span>View Food</span>
                       </button>
                       {!isUnavailable && (
@@ -659,7 +659,6 @@ export default function MenuPage() {
       {selectedItem && (
         <ItemModal
           item={selectedItem}
-          initial3D={true}
           relatedItems={items.filter(i => i.categoryId === selectedItem.categoryId && i.id !== selectedItem.id).slice(0, 4)}
           onSelectRelated={setSelectedItem}
           onClose={() => setSelectedItem(null)}

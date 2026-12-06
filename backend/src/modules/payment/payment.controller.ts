@@ -176,6 +176,7 @@ export const checkMoMoStatus = async (req: Request, res: Response) => {
 };
 // ==================== RAZORPAY (UPI / NET BANKING / CARDS / WALLETS) ====================
 import * as razorpayService from './razorpay.service';
+import * as demoService from './demo.service';
 
 const sendPaymentError = (res: Response, error: any, fallback: string) => {
   const status = error instanceof razorpayService.PaymentError ? error.status : 500;
@@ -188,6 +189,7 @@ export const getPaymentConfig = (_req: Request, res: Response) => {
   res.json({
     razorpay: razorpayService.isRazorpayConfigured(),
     stripe: Boolean(process.env.STRIPE_SECRET_KEY),
+    demo: demoService.isDemoPaymentsEnabled(),
   });
 };
 
@@ -217,5 +219,15 @@ export const razorpayWebhook = async (req: Request, res: Response) => {
     res.json(await razorpayService.handleWebhook(raw, req.headers['x-razorpay-signature'] as string | undefined));
   } catch (error: any) {
     sendPaymentError(res, error, 'Webhook failed');
+  }
+};
+
+/** Simulated online payment (DEMO_PAYMENTS=true only) */
+export const payDemo = async (req: Request, res: Response) => {
+  try {
+    const result = await demoService.payDemo(req.body || {});
+    res.json({ message: 'Demo payment successful', ...result });
+  } catch (error: any) {
+    sendPaymentError(res, error, 'Demo payment failed');
   }
 };

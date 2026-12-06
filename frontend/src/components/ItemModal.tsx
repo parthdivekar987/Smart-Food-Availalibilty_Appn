@@ -2,10 +2,10 @@ import { useState, useEffect } from 'react';
 import { MenuItem, ModifierOption } from '../types';
 import { useCartStore } from '../store/useCartStore';
 import { useSessionStore } from '../store/useSessionStore';
-import { Star, MessageSquarePlus, ChevronDown, Box, Sparkles, Image as ImageIcon } from 'lucide-react';
+import { Star, MessageSquarePlus, ChevronDown } from 'lucide-react';
 import { guestApi } from '../api/guestApi';
 import { toast } from 'react-hot-toast';
-import DishModelViewer from './3d/DishModelViewer';
+import DishPhotoCarousel from './menu/DishPhotoCarousel';
 import { formatCurrency } from '../utils/formatCurrency';
 
 interface Props {
@@ -13,13 +13,11 @@ interface Props {
   relatedItems?: MenuItem[];
   onSelectRelated?: (item: MenuItem) => void;
   onClose: () => void;
-  initial3D?: boolean;
 }
 
-export default function ItemModal({ item, relatedItems = [], onSelectRelated, onClose, initial3D = true }: Props) {
+export default function ItemModal({ item, relatedItems = [], onSelectRelated, onClose }: Props) {
   const [selectedModifiers, setSelectedModifiers] = useState<{ [key: string]: ModifierOption[] }>({});
   const [quantity, setQuantity] = useState(1);
-  const [viewMode, setViewMode] = useState<'2D' | '3D'>(initial3D ? '3D' : '2D');
   const addToCart = useCartStore(state => state.addToCart);
   const sessionId = useSessionStore(state => state.sessionId);
 
@@ -130,40 +128,9 @@ export default function ItemModal({ item, relatedItems = [], onSelectRelated, on
     <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
       <div className="bg-white rounded-2xl max-w-md w-full p-0 flex flex-col max-h-[90vh] shadow-2xl overflow-hidden">
 
-        {/* Header Image & 3D Viewer & Close */}
-        <div className={`relative w-full ${viewMode === '3D' ? 'h-72 sm:h-80' : 'h-56'} bg-gray-900 flex-shrink-0 overflow-hidden transition-[height] duration-300`}>
-          {viewMode === '3D' ? (
-            <div className="w-full h-full relative">
-              <DishModelViewer item={item} />
-            </div>
-          ) : (
-            item.photos && item.photos.length > 0 ? (
-              <img
-                src={item.photos.find(p => p.isPrimary)?.url || item.photos[0].url}
-                className={`w-full h-full object-cover ${!isAvailable ? 'grayscale opacity-80' : ''}`}
-              />
-            ) : (
-              <div className="w-full h-full flex items-center justify-center text-gray-400">No Image</div>
-            )
-          )}
-
-          {/* 3D / 2D Toggle Button */}
-          <button
-            onClick={() => setViewMode(viewMode === '2D' ? '3D' : '2D')}
-            className="absolute bottom-3 right-3 px-3 py-1.5 bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-500 hover:to-amber-500 backdrop-blur-md text-white rounded-xl text-xs font-black shadow-lg flex items-center gap-1.5 transition-all active:scale-95 z-20 border border-orange-400/30"
-          >
-            {viewMode === '2D' ? (
-              <>
-                <Box size={14} className="animate-bounce" />
-                <span>Inspect in 3D</span>
-              </>
-            ) : (
-              <>
-                <ImageIcon size={14} />
-                <span>View Photo</span>
-              </>
-            )}
-          </button>
+        {/* Header: auto-playing photo carousel (all gallery photos of this dish) */}
+        <div className="relative w-full h-60 sm:h-64 bg-gray-900 flex-shrink-0 overflow-hidden">
+          <DishPhotoCarousel photos={item.photos} alt={item.name} dimmed={!isAvailable} />
 
           <button
             onClick={onClose}

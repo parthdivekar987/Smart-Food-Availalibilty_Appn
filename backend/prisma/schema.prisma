@@ -59,6 +59,8 @@ enum PaymentMethod {
   MOMO
   ZALOPAY
   RAZORPAY
+  /// Simulated online payment (DEMO_PAYMENTS=true) while the app is in development
+  DEMO
 }
 
 //

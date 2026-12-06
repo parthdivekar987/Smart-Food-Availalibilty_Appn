@@ -10,6 +10,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import MoMoPaymentModal from '../../components/payment/MoMoPaymentModal';
 import StripePaymentModal from '../../components/payment/StripePaymentModal';
 import { payWithRazorpay } from '../../components/payment/razorpayCheckout';
+import DemoPaymentModal from '../../components/payment/DemoPaymentModal';
 import { paymentApi } from '../../api/paymentApi';
 import BillInvoiceCard from '../../components/billing/BillInvoiceCard';
 import {
@@ -94,7 +95,8 @@ const OrderTrackingPage = () => {
   const [showMoMoModal, setShowMoMoModal] = useState(false);
   const [showStripeModal, setShowStripeModal] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const [onlinePay, setOnlinePay] = useState<{ razorpay: boolean; stripe: boolean } | null>(null);
+  const [onlinePay, setOnlinePay] = useState<{ razorpay: boolean; stripe: boolean; demo?: boolean } | null>(null);
+  const [showDemoPay, setShowDemoPay] = useState(false);
   const [paying, setPaying] = useState(false);
 
   useEffect(() => {
@@ -119,13 +121,17 @@ const OrderTrackingPage = () => {
       }
       return;
     }
+    if (onlinePay?.demo) {
+      setShowDemoPay(true);
+      return;
+    }
     if (onlinePay && !onlinePay.stripe) {
       toast('Online payment is not available right now. Please request the bill and pay your server.', { icon: '💵' });
       return;
     }
     setShowStripeModal(true);
   };
-  const payLabel = onlinePay?.razorpay ? 'Pay online (UPI / Card)' : 'Pay by card';
+  const payLabel = onlinePay?.razorpay || onlinePay?.demo ? 'Pay online (UPI / Card)' : 'Pay by card';
 
   const fetchOrder = async () => {
     try {
@@ -548,7 +554,7 @@ const OrderTrackingPage = () => {
           isRequestingBill={requestingBill}
           isPaid={order.status === 'COMPLETED'}
           onPayOnline={handlePayOnline}
-          payLabel={onlinePay?.razorpay ? 'UPI / Card' : 'card'}
+          payLabel={onlinePay?.razorpay || onlinePay?.demo ? 'UPI / Card' : 'card'}
         />
       </div>
 
@@ -624,6 +630,15 @@ const OrderTrackingPage = () => {
           amount={order.totalAmount}
           onClose={() => setShowMoMoModal(false)}
           onSuccess={() => { setShowMoMoModal(false); fetchOrder(); toast.success('Payment successful!'); }}
+        />
+      )}
+      {showDemoPay && order && (
+        <DemoPaymentModal
+          orderId={order.id}
+          amount={computeBill(order.totalAmount).total}
+          tableName={order.tableSession?.table?.name || tableName || undefined}
+          onClose={() => setShowDemoPay(false)}
+          onSuccess={() => { setShowDemoPay(false); fetchOrder(); toast.success('Payment successful! Thank you for dining with us.'); }}
         />
       )}
       {showStripeModal && order && (

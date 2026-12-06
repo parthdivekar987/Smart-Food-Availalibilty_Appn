@@ -14,7 +14,11 @@ export type RazorpayCheckout = {
 
 export const paymentApi = {
   /** Which online payment options are switched on server-side */
-  getConfig: () => axiosClient.get('/payment/config') as unknown as Promise<{ razorpay: boolean; stripe: boolean }>,
+  getConfig: () => axiosClient.get('/payment/config') as unknown as Promise<{ razorpay: boolean; stripe: boolean; demo?: boolean }>,
+
+  /** Demo checkout (server DEMO_PAYMENTS=true): marks the bill paid, no money moves */
+  payDemo: (data: { orderId: string; method: 'UPI' | 'CARD' | 'NETBANKING'; upiId?: string }) =>
+    axiosClient.post('/payment/demo/pay', data) as unknown as Promise<{ message: string; orderId: string }>,
 
   /** Razorpay: create the gateway order (amount is computed by the server from the bill) */
   createRazorpayOrder: (orderId: string) =>

@@ -17,6 +17,9 @@ router.get('/config', paymentController.getPaymentConfig);
 router.post('/razorpay/order', paymentController.createRazorpayOrder);
 router.post('/razorpay/verify', paymentController.verifyRazorpayPayment);
 
+// Demo checkout while the app is in development (only when DEMO_PAYMENTS=true)
+router.post('/demo/pay', paymentController.payDemo);
+
 // MoMo
 router.post('/momo/create', paymentController.createMoMoPayment);
 router.post('/momo/ipn', paymentController.momoIPN);

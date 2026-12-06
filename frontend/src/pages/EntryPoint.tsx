@@ -630,7 +630,7 @@ const EntryPoint: React.FC = () => {
             >
               <div className="p-2 sm:p-2.5 rounded-xl bg-white/[0.02] border border-white/5 text-center sm:text-left">
                 <p className="text-base sm:text-lg font-black text-amber-400 leading-tight">360°</p>
-                <p className="text-[10px] sm:text-[11px] font-semibold text-gray-400 mt-0.5">Photoreal 3D</p>
+                <p className="text-[10px] sm:text-[11px] font-semibold text-gray-400 mt-0.5">3D Dining Hall</p>
               </div>
               <div className="p-2 sm:p-2.5 rounded-xl bg-white/[0.02] border border-white/5 text-center sm:text-left">
                 <p className="text-base sm:text-lg font-black text-white leading-tight">&lt; 1s</p>
@@ -691,13 +691,13 @@ const EntryPoint: React.FC = () => {
                 <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-orange-500/15 text-orange-400 border border-orange-500/20 flex items-center justify-center font-black text-sm sm:text-base mb-3 group-hover:scale-105 transition-transform">
                   2
                 </div>
-                <h3 className="text-sm sm:text-base font-bold text-white mb-1">Inspect in 3D</h3>
+                <h3 className="text-sm sm:text-base font-bold text-white mb-1">See every dish up close</h3>
                 <p className="text-gray-400 text-xs leading-relaxed">
-                  Rotate gourmet dishes in 360°, inspect authentic ingredients, portion sizes, and plating.
+                  Open any dish for a photo gallery that plays by itself. Swipe to see ingredients, portion size and plating.
                 </p>
               </div>
               <div className="mt-3 pt-2.5 border-t border-white/5 text-[10px] sm:text-[11px] font-bold text-orange-400">
-                <span>WebGL 3D engine</span>
+                <span>Auto-playing photo gallery</span>
               </div>
             </div>
 
