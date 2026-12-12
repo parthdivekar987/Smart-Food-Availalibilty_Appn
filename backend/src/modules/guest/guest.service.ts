@@ -329,6 +329,7 @@ export const requestBill = async (orderId: string) => {
         where: { id: orderId },
         data: {
             billRequested: true,
+            billRequestedAt: new Date(),
         },
         include: {
             items: {

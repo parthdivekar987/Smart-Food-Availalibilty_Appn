@@ -16,6 +16,8 @@ interface BillInvoiceCardProps {
   items: any[];
   subtotal: number;
   billRequested: boolean;
+  /** When the restaurant confirmed and sent the bill to this table (null = not sent yet) */
+  billSentAt?: string | null;
   onRequestBill: () => Promise<void> | void;
   isRequestingBill?: boolean;
   /** Open the real online (Stripe) checkout */
@@ -32,6 +34,7 @@ export const BillInvoiceCard: React.FC<BillInvoiceCardProps> = ({
   items,
   subtotal,
   billRequested,
+  billSentAt = null,
   onRequestBill,
   isRequestingBill = false,
   onPayOnline,
@@ -61,6 +64,13 @@ export const BillInvoiceCard: React.FC<BillInvoiceCardProps> = ({
   const cgst = totalTax / 2;
   const sgst = totalTax / 2;
   const halfRatePct = +((TAX_RATE * 100) / 2).toFixed(2);
+
+  // Online payment opens only after the restaurant has confirmed and sent the bill
+  const billSent = !!billSentAt;
+  const waitingForBill = billRequested && !billSent;
+  const sentTime = billSent
+    ? new Date(billSentAt as string).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
+    : '';
 
   const invoiceNumber = `INV-${orderId ? orderId.slice(-6).toUpperCase() : '2026-04'}`;
   const invoiceDate = billRequestedAt
@@ -110,6 +120,11 @@ export const BillInvoiceCard: React.FC<BillInvoiceCardProps> = ({
                   <CheckCircle2 size={13} className="text-emerald-600" />
                   PAID
                 </span>
+              ) : billSent ? (
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-black bg-emerald-100 text-emerald-800 border border-emerald-300 shadow-sm">
+                  <Receipt size={12} className="text-emerald-600" />
+                  BILL READY
+                </span>
               ) : billRequested ? (
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-black bg-amber-100 text-amber-900 border border-amber-300 shadow-sm animate-pulse">
                   <span className="w-2 h-2 rounded-full bg-amber-500 animate-ping" />
@@ -143,17 +158,25 @@ export const BillInvoiceCard: React.FC<BillInvoiceCardProps> = ({
         </div>
 
         {/* Live Bill Alert Banner (If Bill Requested) */}
-        {billRequested && !isPaid && (
+        {waitingForBill && !isPaid && (
           <div className="bg-amber-50/90 border-y border-amber-200/80 px-4 py-2.5 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <Bell size={15} className="text-amber-600 animate-bounce flex-shrink-0" />
+              <Clock size={15} className="text-amber-600 animate-pulse flex-shrink-0" />
               <p className="text-xs font-bold text-amber-900">
-                Your server has been notified and will bring the bill.
+                Bill requested — waiting for the restaurant to check and send your bill.
               </p>
             </div>
             <span className="text-[10px] font-mono text-amber-700 bg-amber-200/60 px-2 py-0.5 rounded-md font-semibold">
               Live
             </span>
+          </div>
+        )}
+        {billSent && !isPaid && (
+          <div className="bg-emerald-50/90 border-y border-emerald-200/80 px-4 py-2.5 flex items-center gap-2">
+            <CheckCircle2 size={15} className="text-emerald-600 flex-shrink-0" />
+            <p className="text-xs font-bold text-emerald-900">
+              Your bill has been confirmed by the restaurant{sentTime ? ` at ${sentTime}` : ''}. You can pay now.
+            </p>
           </div>
         )}
 
@@ -259,7 +282,7 @@ export const BillInvoiceCard: React.FC<BillInvoiceCardProps> = ({
               </span>
             </div>
             <div className="flex items-center gap-1 text-[10px] text-indigo-700 font-bold bg-indigo-100/70 border border-indigo-200 px-2 py-0.5 rounded-full">
-              <span>Secured by Stripe</span>
+              <span>Secure checkout</span>
             </div>
           </div>
 
@@ -270,9 +293,17 @@ export const BillInvoiceCard: React.FC<BillInvoiceCardProps> = ({
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {!billSent && (
+                <p className="sm:col-span-2 text-[11px] font-semibold text-gray-500 flex items-center gap-1.5">
+                  <AlertCircle size={13} className="text-amber-500 flex-shrink-0" />
+                  {billRequested
+                    ? 'Online payment opens as soon as the restaurant sends your bill.'
+                    : 'Request the bill first. The restaurant will check it and send it to this table.'}
+                </p>
+              )}
               <button
                 onClick={onPayOnline}
-                disabled={!onPayOnline}
+                disabled={!onPayOnline || !billSent}
                 className="w-full py-3 px-4 rounded-2xl font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg transition-all active:scale-95 bg-gradient-to-r from-indigo-600 to-violet-700 hover:brightness-110 text-white shadow-indigo-500/25 disabled:opacity-50"
               >
                 <CreditCard size={16} />
@@ -291,7 +322,7 @@ export const BillInvoiceCard: React.FC<BillInvoiceCardProps> = ({
                 className="w-full py-3 px-4 rounded-2xl font-black text-xs sm:text-sm flex items-center justify-center gap-2 bg-white hover:bg-gray-100 text-gray-800 border border-gray-200 shadow-sm transition-all active:scale-95 disabled:opacity-60"
               >
                 <Banknote size={16} className="text-emerald-600" />
-                <span>{billRequested ? 'Server on the way' : 'Pay at table (cash / card)'}</span>
+                <span>{billRequested ? 'Pay at table: ask staff' : 'Pay at table (cash / card)'}</span>
               </button>
             </div>
           )}
@@ -312,14 +343,14 @@ export const BillInvoiceCard: React.FC<BillInvoiceCardProps> = ({
                 ) : (
                   <>
                     <Bell size={13} />
-                    <span>Request Printed Bill</span>
+                    <span>Request Bill</span>
                   </>
                 )}
               </button>
             ) : (
               <span className="text-[11px] font-bold text-amber-800 flex items-center gap-1">
-                <CheckCircle2 size={13} className="text-amber-600" />
-                Staff Assigned
+                <CheckCircle2 size={13} className={billSent ? 'text-emerald-600' : 'text-amber-600'} />
+                {billSent ? 'Bill sent to you' : 'Waiting for bill…'}
               </span>
             )}
 

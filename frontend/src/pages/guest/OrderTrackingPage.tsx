@@ -36,6 +36,8 @@ interface Order {
   totalAmount: number;
   items: OrderItem[];
   billRequested: boolean;
+  /** Set when the restaurant has confirmed and sent the bill to this table */
+  billSentAt?: string | null;
   tableSession?: { table?: { name?: string } };
   estimatedPrepMinutes?: number;
   estimatedReadyAt?: string;
@@ -106,6 +108,12 @@ const OrderTrackingPage = () => {
   /** UPI / net banking / cards via Razorpay when configured, otherwise the Stripe card form */
   const handlePayOnline = async () => {
     if (!order || paying) return;
+    if (!order.billSentAt) {
+      toast(order.billRequested
+        ? 'Your bill is on its way. You can pay as soon as the restaurant sends it.'
+        : 'Please request the bill first. The restaurant will check it and send it to you.', { icon: '🧾' });
+      return;
+    }
     if (onlinePay?.razorpay) {
       setPaying(true);
       try {
@@ -218,6 +226,15 @@ const OrderTrackingPage = () => {
       }
     };
 
+    // The restaurant confirmed and sent the bill. Only this table's devices get this event.
+    const onBillSent = (data: any) => {
+      if (!order || data?.orderId === order.id || data?.tableSessionId === sessionId) {
+        setOrder(prev => prev ? { ...prev, billRequested: true, billSentAt: data?.sentAt || new Date().toISOString() } : prev);
+        toast.success(`Your bill is ready: ${formatCurrency(Number(data?.total) || 0)}. You can pay now.`, { icon: '🧾', duration: 6000 });
+        fetchOrder();
+      }
+    };
+
     const onPaymentCompleted = (paymentData: any) => {
       if (!order || paymentData?.orderId === order.id) {
         toast.success('🎉 Payment confirmed! Thank you for dining with us.', { duration: 6000 });
@@ -232,6 +249,7 @@ const OrderTrackingPage = () => {
     socket.on('order_estimate_updated', onEstimateUpdate);
     socket.on('bill_requested', onBillRequested);
     socket.on('payment_completed', onPaymentCompleted);
+    socket.on('bill_sent', onBillSent);
 
     return () => {
       socket.off('order_ready', onReady);
@@ -240,6 +258,7 @@ const OrderTrackingPage = () => {
       socket.off('order_estimate_updated', onEstimateUpdate);
       socket.off('bill_requested', onBillRequested);
       socket.off('payment_completed', onPaymentCompleted);
+      socket.off('bill_sent', onBillSent);
     };
   }, [socket, order?.id, sessionId]);
 
@@ -262,7 +281,7 @@ const OrderTrackingPage = () => {
       setOrder(prev => prev ? { ...prev, billRequested: true } : prev);
       
       await guestApi.requestBill(order.id);
-      toast.success('🧾 Bill requested! Waiter notified to present your bill.', { icon: '🔔' });
+      toast.success('Bill requested! The restaurant will check it and send it to you shortly.', { icon: '🔔' });
       fetchOrder();
     } catch (err) {
       setBillRequested(false);
@@ -550,6 +569,7 @@ const OrderTrackingPage = () => {
           items={order.items}
           subtotal={order.totalAmount}
           billRequested={!!order.billRequested}
+          billSentAt={order.billSentAt || null}
           onRequestBill={handleRequestBill}
           isRequestingBill={requestingBill}
           isPaid={order.status === 'COMPLETED'}
@@ -583,7 +603,12 @@ const OrderTrackingPage = () => {
               <CheckCircle2 size={16} className="text-emerald-600" />
               <span>Bill Paid • Thank You!</span>
             </div>
-          ) : order.billRequested ? (
+          ) : order.billRequested && !order.billSentAt ? (
+            <div className="flex-[2] py-3 bg-amber-50 text-amber-900 font-black rounded-xl flex items-center justify-center gap-2 text-xs border border-amber-200">
+              <div className="w-3.5 h-3.5 border-2 border-amber-500 border-t-transparent rounded-full animate-spin" />
+              <span>Waiting for your bill…</span>
+            </div>
+          ) : order.billSentAt ? (
             <div className="flex-[2] flex gap-2">
               <button
                 onClick={handlePayOnline}
@@ -595,7 +620,7 @@ const OrderTrackingPage = () => {
               </button>
               <div className="flex-1 py-3 bg-emerald-50 text-emerald-800 font-black rounded-xl flex items-center justify-center gap-1 text-[11px] border border-emerald-200">
                 <Banknote size={14} />
-                <span>Server coming</span>
+                <span>Or pay staff</span>
               </div>
             </div>
           ) : (

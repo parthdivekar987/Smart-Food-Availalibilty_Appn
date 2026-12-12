@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { useAuthStore } from '../store/useAuthStore';
 import BrandLogo from '../components/brand/BrandLogo';
+import { useBillRequestAlerts } from '../hooks/useBillRequestAlerts';
 
 const AdminLayout = () => {
   const navigate = useNavigate();
@@ -30,6 +31,8 @@ const AdminLayout = () => {
   const logout = useAuthStore(state => state.logout);
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  // Bills waiting to be sent (live), shown as a badge on Live Tables
+  const pendingBills = useBillRequestAlerts();
 
   const handleLogout = () => {
     logout();
@@ -41,7 +44,7 @@ const AdminLayout = () => {
     { path: '/admin/menu', name: 'Menu Management', icon: <Utensils size={18} /> },
     { path: '/admin/categories', name: 'Categories', icon: <Layers size={18} /> },
     { path: '/admin/tables', name: 'Tables & QR', icon: <TableIcon size={18} /> },
-    { path: '/admin/live', name: 'Live Tables', icon: <Activity size={18} /> },
+    { path: '/admin/live', name: 'Live Tables & Bills', icon: <Activity size={18} />, badge: pendingBills },
     { path: '/admin/orders', name: 'Live Orders', icon: <ClipboardList size={18} /> },
     { path: '/admin/guests', name: 'Guests & Offers', icon: <Mail size={18} /> },
     { path: '/admin/users', name: 'Customers', icon: <User size={18} /> },
@@ -53,7 +56,7 @@ const AdminLayout = () => {
     { path: '/admin', name: 'Dashboard', icon: <LayoutDashboard size={20} />, exact: true },
     { path: '/admin/menu', name: 'Menu Mgmt', icon: <Utensils size={20} /> },
     { path: '/admin/tables', name: 'Tables', icon: <TableIcon size={20} /> },
-    { path: '/admin/live', name: 'Live', icon: <Activity size={20} /> },
+    { path: '/admin/live', name: 'Live', icon: <Activity size={20} />, badge: pendingBills },
     { path: '/admin/orders', name: 'Orders', icon: <ClipboardList size={20} /> },
   ];
 
@@ -111,6 +114,11 @@ const AdminLayout = () => {
                         {item.icon}
                       </span>
                       {!isCollapsed && <span className="text-xs tracking-wide whitespace-nowrap">{item.name}</span>}
+                      {!!(item as any).badge && (
+                        <span className={`min-w-5 h-5 px-1.5 rounded-full bg-violet-500 text-white text-[10px] font-black flex items-center justify-center animate-pulse ${isCollapsed ? 'absolute top-1 right-1' : ''}`}>
+                          {(item as any).badge}
+                        </span>
+                      )}
                     </div>
                     {!isCollapsed && (
                       <ChevronRight
@@ -300,7 +308,14 @@ const AdminLayout = () => {
                   transition={{ type: "spring", stiffness: 300, damping: 25 }}
                 />
               )}
-              <div className="relative z-10">{item.icon}</div>
+              <div className="relative z-10">
+                {item.icon}
+                {!!(item as any).badge && (
+                  <span className="absolute -top-1.5 -right-2.5 min-w-4 h-4 px-1 rounded-full bg-violet-500 text-white text-[9px] font-black flex items-center justify-center">
+                    {(item as any).badge}
+                  </span>
+                )}
+              </div>
               <span className="text-[10px] tracking-tight mt-0.5 relative z-10">{item.name}</span>
             </NavLink>
           );

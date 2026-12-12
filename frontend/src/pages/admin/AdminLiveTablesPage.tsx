@@ -2,13 +2,14 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast';
 import {
   Activity, Armchair, ShoppingCart, ClipboardList, ConciergeBell, Receipt, CreditCard, LogOut,
-  Clock, Users, X, Loader2, RefreshCw, Plus, Wifi, WifiOff, History,
+  Clock, Users, X, Loader2, RefreshCw, Plus, Wifi, WifiOff, History, Send,
 } from 'lucide-react';
 import { sessionApi, LiveSession, SessionEvent } from '../../api/sessionApi';
 import { getApiErrorMessage } from '../../api/axiosClient';
 import { useSocketStore } from '../../store/useSocketStore';
 import { formatCurrency } from '../../utils/formatCurrency';
 import StaffAddItemsModal from '../../components/staff/StaffAddItemsModal';
+import BillRequestsPanel from '../../components/admin/BillRequestsPanel';
 
 const EVENT_STYLE: Record<SessionEvent['type'], { icon: React.ElementType; color: string; label: string }> = {
   SESSION_STARTED: { icon: Armchair, color: 'bg-sky-100 text-sky-700', label: 'Seated' },
@@ -17,6 +18,7 @@ const EVENT_STYLE: Record<SessionEvent['type'], { icon: React.ElementType; color
   ORDER_PLACED: { icon: ClipboardList, color: 'bg-orange-100 text-orange-700', label: 'Order' },
   STAFF_ADDED_ITEMS: { icon: ConciergeBell, color: 'bg-amber-100 text-amber-700', label: 'Staff' },
   BILL_REQUESTED: { icon: Receipt, color: 'bg-violet-100 text-violet-700', label: 'Bill' },
+  BILL_SENT: { icon: Send, color: 'bg-indigo-100 text-indigo-700', label: 'Bill sent' },
   PAYMENT_COMPLETED: { icon: CreditCard, color: 'bg-emerald-100 text-emerald-700', label: 'Paid' },
   SESSION_CLOSED: { icon: LogOut, color: 'bg-gray-200 text-gray-700', label: 'Closed' },
 };
@@ -142,6 +144,7 @@ export default function AdminLiveTablesPage() {
     socket.on('new_order', scheduleRefetch);
     socket.on('order_status_change', scheduleRefetch);
     socket.on('bill_requested', scheduleRefetch);
+    socket.on('bill_sent', scheduleRefetch);
     socket.on('connect', scheduleRefetch); // catch up on anything missed while offline
     return () => {
       socket.off('session_activity', onActivity);
@@ -149,6 +152,7 @@ export default function AdminLiveTablesPage() {
       socket.off('new_order', scheduleRefetch);
       socket.off('order_status_change', scheduleRefetch);
       socket.off('bill_requested', scheduleRefetch);
+      socket.off('bill_sent', scheduleRefetch);
       socket.off('connect', scheduleRefetch);
     };
   }, [socket, joinRoom, scheduleRefetch]);
@@ -168,7 +172,7 @@ export default function AdminLiveTablesPage() {
     tables: sessions.length,
     items: sessions.reduce((n, s) => n + (s.order?.itemCount || 0), 0),
     running: sessions.reduce((n, s) => n + (s.order?.totalAmount || 0), 0),
-    bills: sessions.filter((s) => s.order?.billRequested).length,
+    bills: sessions.filter((s) => s.order?.billRequested && !s.order?.billSentAt && s.order.status !== 'COMPLETED').length,
   }), [sessions]);
 
   return (
@@ -198,7 +202,7 @@ export default function AdminLiveTablesPage() {
           { label: 'Seated tables', value: stats.tables, icon: Armchair },
           { label: 'Items ordered', value: stats.items, icon: ClipboardList },
           { label: 'Running total', value: formatCurrency(stats.running), icon: CreditCard },
-          { label: 'Bills requested', value: stats.bills, icon: Receipt, highlight: stats.bills > 0 },
+          { label: 'Bills to send', value: stats.bills, icon: Receipt, highlight: stats.bills > 0 },
         ].map(({ label, value, icon: Icon, highlight }) => (
           <div key={label} className={`p-4 rounded-2xl border bg-white ${highlight ? 'border-violet-300 ring-2 ring-violet-100' : 'border-gray-100'}`}>
             <div className="flex items-center gap-2 text-gray-500 text-xs font-semibold"><Icon size={14} /> {label}</div>
@@ -206,6 +210,9 @@ export default function AdminLiveTablesPage() {
           </div>
         ))}
       </div>
+
+      {/* Bill requests: review and send to the requesting table */}
+      {!loading && !error && <BillRequestsPanel sessions={sessions} now={now} onChanged={() => load(true)} />}
 
       {loading ? (
         <div className="py-20 flex justify-center text-gray-400"><Loader2 className="animate-spin" size={28} /></div>
@@ -249,7 +256,11 @@ export default function AdminLiveTablesPage() {
                           <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-sky-50 text-sky-700">Browsing</span>
                         )}
                         {s.order?.billRequested && (
-                          <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-violet-600 text-white animate-pulse">Bill requested</span>
+                          s.order.billSentAt ? (
+                            <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">Bill sent</span>
+                          ) : (
+                            <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-violet-600 text-white animate-pulse">Bill requested</span>
+                          )
                         )}
                       </div>
                     </div>

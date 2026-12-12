@@ -280,6 +280,10 @@ model Order {
   payment         Payment?
   
   billRequested   Boolean @default(false)
+  billRequestedAt DateTime?
+  /// Staff confirmed the bill and sent it to this table's devices (cleared if the order changes)
+  billSentAt      DateTime?
+  billSentBy      String?
 }
 
 model OrderItem {

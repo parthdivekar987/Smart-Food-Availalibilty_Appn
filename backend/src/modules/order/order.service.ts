@@ -2,6 +2,7 @@ import { OrderStatus } from "@prisma/client";
 import * as notificationService from "../notification/notification.service";
 import prisma from "../../shared/config/prisma.client";
 import { redisService } from "../../shared/services/redis.service";
+import { amountDue } from "../payment/payment.service";
 import { finalizeClosedSession, logSessionEventAsync } from "../session/session.service";
 
 // Types for order creation
@@ -198,6 +199,8 @@ export const createOrder = async (data: CreateOrderInput) => {
         // This ensures new items appear in Waiter page even if order was previously READY
         const updateData: any = {
             totalAmount: { increment: orderTotalDelta },
+            // New dishes change the amount: a bill already sent is no longer valid
+            ...(orderTotalDelta !== 0 ? { billSentAt: null, billSentBy: null } : {}),
         };
 
         // If there are RECEIVED items, set order status to RECEIVED
@@ -576,7 +579,10 @@ export const updateOrderItems = async (orderId: string, itemStatuses: { itemId: 
             where: { id: orderId },
             data: {
                 status: newOrderStatus,
-                totalAmount: newTotalAmount
+                totalAmount: newTotalAmount,
+                // Items changed: the guest must get a fresh bill
+                billSentAt: null,
+                billSentBy: null,
             }
         });
 
@@ -652,4 +658,53 @@ export const completeOrderAndCloseSession = async (orderId: string) => {
         await finalizeClosedSession({ tableSessionId: outcome.tableSessionId, reason: "CLOSED_BY_STAFF" });
     }
     return { success: outcome.success, message: outcome.message };
+};
+
+/**
+ * Staff confirms a requested bill and sends it to that table's devices only.
+ * Online payment for the order unlocks once the bill has been sent.
+ */
+export const sendBill = async (orderId: string, sentBy: string | null) => {
+    const order = await prisma.order.findUnique({
+        where: { id: orderId },
+        include: { tableSession: { include: { table: true } } },
+    });
+    if (!order) throw Object.assign(new Error("Order not found"), { status: 404 });
+    if (order.status === "COMPLETED") throw Object.assign(new Error("This order is already paid"), { status: 409 });
+    if (order.status === "CANCELLED") throw Object.assign(new Error("This order was cancelled"), { status: 409 });
+    if (!order.billRequested) {
+        throw Object.assign(new Error("This table has not asked for the bill yet"), { status: 409 });
+    }
+    if (order.totalAmount <= 0) throw Object.assign(new Error("Nothing to bill on this order"), { status: 409 });
+
+    const sentAt = new Date();
+    const updated = await prisma.order.update({
+        where: { id: orderId },
+        data: { billSentAt: sentAt, billSentBy: sentBy },
+        include: orderInclude,
+    });
+    // Drop the cached guest copy so the table sees the sent bill straight away
+    await redisService.del(`order:session:${updated.tableSessionId}`);
+
+    const tableName = order.tableSession?.table?.name || "";
+    const subtotal = updated.totalAmount;
+    const total = amountDue(subtotal);
+    notificationService.notifyBillSent({
+        orderId,
+        tableSessionId: updated.tableSessionId,
+        tableName,
+        subtotal,
+        tax: Math.round((total - subtotal) * 100) / 100,
+        total,
+        sentAt: sentAt.toISOString(),
+        sentBy,
+    });
+    logSessionEventAsync({
+        tableSessionId: updated.tableSessionId,
+        type: "BILL_SENT",
+        actor: "STAFF",
+        actorName: sentBy,
+        message: `Bill of ${total} sent to ${tableName || "the table"}`,
+    });
+    return updated;
 };

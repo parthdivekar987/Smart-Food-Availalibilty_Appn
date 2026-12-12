@@ -40,6 +40,9 @@ export const createPaymentIntent = async (orderId: string) => {
     if (order.totalAmount <= 0) {
         throw new Error("Order total amount is less than or equal to 0");
     }
+    if (!order.billSentAt) {
+        throw new Error(billNotSentMessage(order.billRequested));
+    }
 
     if (!env.STRIPE_SECRET_KEY) {
         throw new Error("Card payments are not configured. Please pay your server at the table.");
@@ -169,3 +172,9 @@ export const processSuccessPayment = async (
     return true;
 }
 
+/** Why online payment is still locked: the bill was not requested yet, or the restaurant has not sent it */
+export function billNotSentMessage(billRequested: boolean): string {
+    return billRequested
+        ? "Your bill is being checked by the restaurant. You can pay as soon as they send it."
+        : "Please request the bill first. You can pay once the restaurant sends it.";
+}

@@ -11,6 +11,7 @@ export type SessionEventType =
     | "ORDER_PLACED"
     | "STAFF_ADDED_ITEMS"
     | "BILL_REQUESTED"
+    | "BILL_SENT"
     | "PAYMENT_COMPLETED"
     | "SESSION_CLOSED";
 
@@ -94,6 +95,9 @@ export const getLiveSessions = async () => {
                     status: true,
                     totalAmount: true,
                     billRequested: true,
+                    billRequestedAt: true,
+                    billSentAt: true,
+                    billSentBy: true,
                     createdAt: true,
                     items: {
                         where: { status: { not: "CANCELLED" } },

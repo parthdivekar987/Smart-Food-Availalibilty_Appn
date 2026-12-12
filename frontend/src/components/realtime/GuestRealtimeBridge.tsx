@@ -334,6 +334,15 @@ export const GuestRealtimeBridge: React.FC = () => {
       if (order?.tableSessionId === sessionId) useSessionStore.getState().setBillRequested(true);
     };
 
+    // The restaurant confirmed this table's bill. Only this table's session room receives it.
+    const onBillSent = (data: any) => {
+      if (data?.tableSessionId !== sessionId) return;
+      if (pathRef.current !== '/tracking') {
+        toast.success('Your bill is ready. Tap to view and pay.', { icon: '🧾', duration: 7000, id: `bill-sent-${data.orderId}` });
+      }
+      refreshOrder();
+    };
+
     const onSessionClosed = (data: any) => {
       if (data?.tableSessionId !== sessionId) return;
       endSession({
@@ -349,12 +358,14 @@ export const GuestRealtimeBridge: React.FC = () => {
     socket.on('order_served', onServed);
     socket.on('bill_requested', onBillRequested);
     socket.on('session_closed', onSessionClosed);
+    socket.on('bill_sent', onBillSent);
     return () => {
       socket.off('order_items_added', onItemsAdded);
       socket.off('order_ready', onReady);
       socket.off('order_served', onServed);
       socket.off('bill_requested', onBillRequested);
       socket.off('session_closed', onSessionClosed);
+      socket.off('bill_sent', onBillSent);
     };
   }, [socket, sessionId, isStaffScreen, endSession, navigate]);
 

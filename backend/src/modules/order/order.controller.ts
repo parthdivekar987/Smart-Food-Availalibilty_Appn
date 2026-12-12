@@ -193,3 +193,16 @@ export const addItemsByStaff = async (req: Request, res: Response) => {
         res.status(500).json({ message: "Failed to add items. Please try again." });
     }
 };
+
+/**
+ * Confirm a requested bill and send it to that table (Admin / Waiter)
+ */
+export const sendBill = async (req: Request, res: Response) => {
+    try {
+        const order = await orderService.sendBill(req.params.id, (req.user as any)?.fullName || null);
+        res.json({ message: "Bill sent to the table", data: order });
+    } catch (error: any) {
+        if (!error?.status) console.error("[order] send bill failed:", error?.message);
+        res.status(error?.status || 500).json({ message: error?.message || "Could not send the bill" });
+    }
+};

@@ -52,6 +52,12 @@ router.post(
     roleGuard([Role.WAITER, Role.ADMIN, Role.SUPER_ADMIN]),
     OrderController.addItemsByStaff
 );
+// Confirm a requested bill and send it to that table's devices only
+router.post(
+    "/:id/send-bill",
+    roleGuard([Role.WAITER, Role.ADMIN, Role.SUPER_ADMIN]),
+    OrderController.sendBill
+);
 router.post(
     "/:id/complete",
     roleGuard([Role.WAITER, Role.ADMIN, Role.SUPER_ADMIN]),

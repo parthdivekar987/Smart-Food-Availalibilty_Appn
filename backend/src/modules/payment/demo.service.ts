@@ -7,7 +7,7 @@
  */
 import { PaymentMethod, PaymentStatus } from "@prisma/client";
 import prisma from "../../shared/config/prisma.client";
-import { amountDue, processSuccessPayment } from "./payment.service";
+import { amountDue, billNotSentMessage, processSuccessPayment } from "./payment.service";
 import { PaymentError } from "./razorpay.service";
 
 export const isDemoPaymentsEnabled = () => process.env.DEMO_PAYMENTS === "true";
@@ -30,6 +30,10 @@ export const payDemo = async (input: { orderId?: string; method?: string; upiId?
   }
 
   // Let testers try the failure path: a UPI ID starting with "fail" or an explicit outcome
+  if (!order.billSentAt) {
+    throw new PaymentError(billNotSentMessage(order.billRequested), 409);
+  }
+
   const wantsFailure = input.outcome === "failure" || (method === "UPI" && /^fail/i.test(String(input.upiId || "")));
   if (wantsFailure) throw new PaymentError("Payment declined by the bank (demo). Try again with another method.", 402);
 

@@ -257,6 +257,24 @@ export const notifyBillRequested = (order: { id: string; tableSessionId: string 
 };
 
 /**
+ * Staff confirmed the bill: deliver it ONLY to the devices at that table, and update staff views
+ */
+export const notifyBillSent = (data: {
+  orderId: string;
+  tableSessionId: string;
+  tableName: string;
+  subtotal: number;
+  tax: number;
+  total: number;
+  sentAt: string;
+  sentBy: string | null;
+}) => {
+  if (!io) return;
+  io.to(`session_${data.tableSessionId}`).emit('bill_sent', data);
+  io.to(STAFF_ROOMS()).emit('bill_sent', data);
+};
+
+/**
  * New order for staff screens (full order payload, scoped to staff rooms)
  */
 export const notifyStaffNewOrderPayload = (order: unknown) => {
@@ -304,6 +322,7 @@ export default {
   notifySessionActivity,
   notifyItemsAddedByStaff,
   notifyBillRequested,
+  notifyBillSent,
   notifyStaffNewOrderPayload,
   notifySessionClosed,
   notifyTablesChanged,

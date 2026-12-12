@@ -12,6 +12,7 @@ export interface SessionEvent {
     | 'ORDER_PLACED'
     | 'STAFF_ADDED_ITEMS'
     | 'BILL_REQUESTED'
+    | 'BILL_SENT'
     | 'PAYMENT_COMPLETED'
     | 'SESSION_CLOSED';
   actor: 'GUEST' | 'STAFF' | 'SYSTEM';
@@ -33,6 +34,9 @@ export interface LiveSession {
     status: string;
     totalAmount: number;
     billRequested: boolean;
+    billRequestedAt?: string | null;
+    billSentAt?: string | null;
+    billSentBy?: string | null;
     itemCount: number;
     items: { id: string; quantity: number; price: number; status: string; menuItem: { name: string } }[];
   } | null;

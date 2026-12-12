@@ -22,6 +22,9 @@ export interface GetOrdersResponse {
 }
 
 export const orderApi = {
+  /** Staff: confirm a requested bill and send it to that table only */
+  sendBill: (orderId: string) => axiosClient.post(`/orders/${orderId}/send-bill`),
+
   getOrders: (params: GetOrdersParams): Promise<GetOrdersResponse> =>
     axiosClient.get("/orders", { params }) as unknown as Promise<GetOrdersResponse>,
 

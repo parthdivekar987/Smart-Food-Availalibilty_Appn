@@ -13,7 +13,7 @@
 import crypto from "crypto";
 import { PaymentMethod, PaymentStatus } from "@prisma/client";
 import prisma from "../../shared/config/prisma.client";
-import { amountDue, processSuccessPayment } from "./payment.service";
+import { amountDue, billNotSentMessage, processSuccessPayment } from "./payment.service";
 
 const API = "https://api.razorpay.com/v1";
 const KEY_ID = () => process.env.RAZORPAY_KEY_ID || "";
@@ -91,6 +91,9 @@ export const createCheckout = async (orderId: string) => {
     throw new PaymentError("This order has already been paid", 409);
   }
 
+  if (!order.billSentAt) {
+    throw new PaymentError(billNotSentMessage(order.billRequested), 409);
+  }
   const due = amountDue(order.totalAmount);
   if (due < 1) throw new PaymentError("Nothing to pay on this order");
   const amount = toPaise(due);
