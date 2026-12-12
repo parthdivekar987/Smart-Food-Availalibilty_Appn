@@ -1,4 +1,5 @@
-export type OrderStatus = 'RECEIVED' | 'PROCESSING' | 'READY' | 'COMPLETED' | 'CANCELLED';
+/** Same values as the backend Prisma enum OrderStatus */
+export type OrderStatus = 'RECEIVED' | 'PREPARING' | 'READY' | 'SERVED' | 'COMPLETED' | 'CANCELLED';
 
 export interface OrderItem {
     id: string;

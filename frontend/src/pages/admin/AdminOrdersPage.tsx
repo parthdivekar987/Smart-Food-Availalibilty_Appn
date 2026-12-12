@@ -5,10 +5,12 @@ import { Search, Filter, Calendar } from 'lucide-react';
 import { ui } from '../../utils/swalHelper';
 import { useSocketStore } from '../../store/useSocketStore';
 import { formatCurrency, LOCALE } from '../../utils/formatCurrency';
+import { getApiErrorMessage } from '../../api/axiosClient';
 
 const ORDER_STATUSES = [
     { value: 'RECEIVED', label: 'Received', color: 'bg-blue-100 text-blue-700' },
-    { value: 'PROCESSING', label: 'Processing', color: 'bg-orange-100 text-orange-700' },
+    // Must match the backend OrderStatus values (the kitchen calls this step PREPARING)
+    { value: 'PREPARING', label: 'Preparing', color: 'bg-orange-100 text-orange-700' },
     { value: 'READY', label: 'Ready', color: 'bg-purple-100 text-purple-700' },
     { value: 'SERVED', label: 'Served', color: 'bg-teal-100 text-teal-700' },
     { value: 'COMPLETED', label: 'Completed', color: 'bg-green-100 text-green-700' },
@@ -87,10 +89,11 @@ const AdminOrdersPage = () => {
     const handleStatusChange = async (orderId: string, newStatus: string) => {
         try {
             await orderApi.updateStatus(orderId, newStatus);
-            ui.alertSuccess("Status updated successfully");
+            ui.alertSuccess(`Status changed to ${getStatusLabel(newStatus)}`);
             fetchOrders();
         } catch (error) {
-            ui.alertError("Failed to update status");
+            ui.alertError(getApiErrorMessage(error, "Failed to update status"));
+            fetchOrders(); // put the dropdown back to the real status
         }
     };
 

@@ -49,12 +49,20 @@ export const updateOrderItems = async (req: Request, res: Response) => {
 export const updateOrderStatus = async (req: Request, res: Response) => {
     try {
         const { id } = req.params;
-        const { status } = req.body;
+        const { status } = req.body || {};
+
+        // Reject unknown values with a clear message instead of a database error
+        const allowed = Object.values(OrderStatus) as string[];
+        if (!allowed.includes(status)) {
+            return res.status(400).json({ message: `Invalid status "${status}". Use one of: ${allowed.join(", ")}` });
+        }
 
         const updatedOrder = await orderService.updateOrderStatus(id, status as OrderStatus);
 
         res.json(updatedOrder);
-    } catch (error) {
+    } catch (error: any) {
+        if (error?.code === "P2025") return res.status(404).json({ message: "Order not found" });
+        console.error("[order] status update failed:", error?.message);
         res.status(500).json({ message: "Failed to update order status" });
     }
 };
