@@ -5,6 +5,7 @@ import { Server as SocketIOServer } from "socket.io";
 import session from "express-session";
 import passport from "./shared/config/passport";
 import cors from "cors";
+import compression from "compression";
 import { json, urlencoded } from "body-parser";
 import { errorHandler } from "./shared/middlewares/errorHandler";
 import router from "./modules/registerRoutes";
@@ -42,6 +43,17 @@ app.disable("x-powered-by");
 // Behind Render/Netlify proxies: use X-Forwarded-* so req.protocol is https
 app.set("trust proxy", 1);
 app.use(cors({ origin: corsOrigin, credentials: true }));
+// Gzip JSON responses (menu payloads shrink ~80%, which matters on mobile data)
+app.use(compression({ threshold: 1024 }));
+// Guest menu data: let browsers reuse it briefly and revalidate in the background
+// (staff/admin endpoints are never cached, so edits show up immediately for them)
+const PUBLIC_MENU = /^\/api\/v1\/guest\/(menu-items|categories)(\?|$)/;
+app.use((req, res, next) => {
+  if (req.method === "GET" && PUBLIC_MENU.test(req.originalUrl)) {
+    res.setHeader("Cache-Control", "public, max-age=30, stale-while-revalidate=300");
+  }
+  next();
+});
 app.use(json());
 app.use(urlencoded({ extended: true }));
 app.use(

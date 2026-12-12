@@ -12,9 +12,19 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <link rel="manifest" href="/manifest.json" />
 
+    <!-- Open connections early: fonts, food photos, live-updates server -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&family=Work+Sans:wght@400;500;700;900&display=swap" rel="stylesheet" />
+    <link rel="preconnect" href="https://images.unsplash.com" crossorigin />
+    <link rel="dns-prefetch" href="https://smartfood-restaurant-api-pd.onrender.com" />
+    <!-- Fonts load without blocking the first paint (system font shows until they arrive) -->
+    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&family=Work+Sans:wght@400;500;700;900&display=swap" />
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&family=Work+Sans:wght@400;500;700;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+    <noscript><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&family=Work+Sans:wght@400;500;700;900&display=swap" rel="stylesheet" /></noscript>
+    <!-- Wake the backend the instant the page opens, before the app code has even downloaded -->
+    <script>
+      try { if (location.hostname !== 'localhost') fetch('/api/v1/health', { cache: 'no-store' }).catch(function () {}); } catch (e) {}
+    </script>
     <title>Tablely – Smart Dining & QR Table Ordering</title>
   </head>
   <body class="overscroll-none select-none touch-pan-y">

@@ -31,3 +31,14 @@
   from = "/*"
   to = "/index.html"
   status = 200
+
+# Long browser caching for hashed build files (same rules as frontend/public/_headers)
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+[[headers]]
+  for = "/brand/*"
+  [headers.values]
+    Cache-Control = "public, max-age=604800"

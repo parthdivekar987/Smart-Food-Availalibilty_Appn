@@ -1,3 +1,4 @@
+import { cachedGet, cacheKey } from './publicCache';
 import axiosClient from './axiosClient';
 import type { GuestIdentity } from '../store/useGuestProfileStore';
 
@@ -36,7 +37,8 @@ export const guestApi = {
 
   placeOrder: (data: any) => axiosClient.post('/orders', data),
 
-  getCategories: () => axiosClient.get('/guest/categories'),
+  // Menu data is cached on the device: instant on repeat visits and while the server wakes up
+  getCategories: () => cachedGet(cacheKey('categories'), () => axiosClient.get('/guest/categories') as Promise<any>),
 
   getMenuItems: (params: {
     page: number;
@@ -45,7 +47,7 @@ export const guestApi = {
     categoryId?: string;
     isChefRecommended?: boolean;
     sortBy?: string;
-  }) => axiosClient.get('/guest/menu-items', { params }),
+  }) => cachedGet(cacheKey('menu-items', params), () => axiosClient.get('/guest/menu-items', { params }) as Promise<any>),
 
   getOrderDetails: (tableSessionId: string) =>
     axiosClient.get(`/guest/orders/${tableSessionId}`),

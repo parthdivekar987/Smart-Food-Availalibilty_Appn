@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef, useCallback } from 'react';
+import React, { Suspense, lazy, useEffect, useState, useRef, useCallback } from 'react';
 import { APP_EVENTS, onAppEvent } from '../utils/appEvents';
 import { useSearchParams, Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -19,8 +19,11 @@ import { useDebounce } from '../hooks/useDebounce';
 import { Footer } from '../components/common/Footer';
 import { Header } from '../components/common/Header';
 import AndroidBottomNav from '../components/mobile/AndroidBottomNav';
-import Restaurant3DFloorPlan from '../components/3d/Restaurant3DFloorPlan';
-import CokeHeroCard from '../components/3d/CokeHeroCard';
+import { getPhotoUrl } from '../utils/photoUrl';
+import { tileImage } from '../components/hero/MenuDriftWall';
+// 3D scenes load only when shown (keeps the 3D engine out of the first page load)
+const Restaurant3DFloorPlan = lazy(() => import('../components/3d/Restaurant3DFloorPlan'));
+const CokeHeroCard = lazy(() => import('../components/3d/CokeHeroCard'));
 import { formatCurrency } from '../utils/formatCurrency';
 import BrandLogo from '../components/brand/BrandLogo';
 
@@ -358,10 +361,10 @@ export default function MenuPage() {
           if (isBev) {
             return (
               <div className={viewMode === 'grid' ? 'col-span-2' : ''}>
-                <CokeHeroCard
+                <Suspense fallback={<p className="text-center text-gray-400 text-sm py-12">Loading 3D view…</p>}><CokeHeroCard
                   cokeItem={items.find(i => i.name.toLowerCase().includes('coke') || i.name.toLowerCase().includes('cola'))}
                   onView3D={(dish) => setSelectedItem(dish)}
-                />
+                /></Suspense>
               </div>
             );
           }
@@ -383,7 +386,9 @@ export default function MenuPage() {
           {items.map((item, idx) => {
             const isLast = idx === items.length - 1;
             const isUnavailable = item.status === 'SOLD_OUT' || item.status === 'UNAVAILABLE';
-            const primaryPhoto = item.photos?.find((p: any) => p.isPrimary)?.url || item.photos?.[0]?.url;
+            // Cards are small: ask the image CDN for a ~400px version (about a third of the bytes)
+            const rawPhoto = item.photos?.find((p: any) => p.isPrimary)?.url || item.photos?.[0]?.url;
+            const primaryPhoto = rawPhoto ? tileImage(getPhotoUrl(rawPhoto), 400) : undefined;
 
             if (viewMode === 'grid') {
               return (
@@ -401,7 +406,7 @@ export default function MenuPage() {
                 >
                   <div className="w-full h-36 bg-gray-200 relative overflow-hidden">
                     {primaryPhoto ? (
-                      <img src={primaryPhoto} alt={item.name} className="w-full h-full object-cover" />
+                      <img src={primaryPhoto} alt={item.name} loading={idx < 4 ? "eager" : "lazy"} decoding="async" className="w-full h-full object-cover" />
                     ) : (
                       <div className="w-full h-full flex items-center justify-center text-4xl">
                         {getCategoryEmoji(item.category?.name || '')}
@@ -472,7 +477,7 @@ export default function MenuPage() {
                 {/* Image */}
                 <div className="w-24 h-24 bg-gray-100 rounded-xl flex-shrink-0 overflow-hidden relative">
                   {primaryPhoto ? (
-                    <img src={primaryPhoto} className="w-full h-full object-cover" alt={item.name} />
+                    <img src={primaryPhoto} loading={idx < 4 ? "eager" : "lazy"} decoding="async" className="w-full h-full object-cover" alt={item.name} />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center text-3xl bg-orange-50">
                       {getCategoryEmoji(item.category?.name || '')}
@@ -640,14 +645,14 @@ export default function MenuPage() {
                 {floorTables.length === 0 ? (
                   <p className="text-center text-gray-400 text-sm py-12">Loading dining hall…</p>
                 ) : (
-                  <Restaurant3DFloorPlan
+                  <Suspense fallback={<p className="text-center text-gray-400 text-sm py-12">Loading 3D view…</p>}><Restaurant3DFloorPlan
                     tables={floorTables as any}
                     selectedTableId={myTableId || undefined}
                     onSelectTable={(table) => {
                       if (table.id === myTableId) toast.success(`This is your table: ${table.name}`);
                       else toast(`${table.name} · ${table.capacity} seats`);
                     }}
-                  />
+                  /></Suspense>
                 )}
               </div>
             </motion.div>

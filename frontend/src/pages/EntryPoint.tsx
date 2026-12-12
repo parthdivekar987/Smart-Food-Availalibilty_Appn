@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams, useNavigate, Link } from 'react-router-dom';
 import { guestApi, PublicTable } from '../api/guestApi';
 import { getApiErrorMessage } from '../api/axiosClient';
@@ -16,7 +16,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 import MenuDriftWall from '../components/hero/MenuDriftWall';
 import ChefPicksGrid from '../components/hero/ChefPicksGrid';
 import FoldText from '../components/common/FoldText';
-import Restaurant3DFloorPlan from '../components/3d/Restaurant3DFloorPlan';
+// The 3D dining hall (and the 3D engine) loads only when the guest opens it
+const Restaurant3DFloorPlan = lazy(() => import('../components/3d/Restaurant3DFloorPlan'));
 import AndroidBottomNav from '../components/mobile/AndroidBottomNav';
 import BrandLogo, { BRAND } from '../components/brand/BrandLogo';
 import { useTablesLive } from '../hooks/useTablesLive';
@@ -842,7 +843,7 @@ const EntryPoint: React.FC = () => {
                 {floorTables.length === 0 ? (
                   <p className="text-center text-gray-400 text-sm py-12">Loading tables…</p>
                 ) : (
-                  <Restaurant3DFloorPlan
+                  <Suspense fallback={<p className="text-center text-gray-400 text-sm py-12">Loading 3D view…</p>}><Restaurant3DFloorPlan
                     tables={floorTables as any}
                     onSelectTable={(table: any) => {
                       if (table.status === 'BOOKED') {
@@ -857,7 +858,7 @@ const EntryPoint: React.FC = () => {
                       setShowFloorModal(false);
                       seatGuest(table.id);
                     }}
-                  />
+                  /></Suspense>
                 )}
               </div>
             </motion.div>

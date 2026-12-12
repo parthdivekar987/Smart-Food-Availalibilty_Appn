@@ -1,0 +1,26 @@
+# Render's free plan puts the backend to sleep after ~15 minutes without traffic, and the next
+# customer then waits 30-60 s while it wakes up. This pings the health endpoint every 10 minutes
+# so the backend (and the Neon database behind it) stays warm.
+#
+# Note: GitHub pauses scheduled workflows after 60 days without commits to the repository.
+# If that happens, re-enable it under the repository's Actions tab.
+name: Keep backend awake
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Ping API health
+        run: |
+          for i in 1 2 3; do
+            code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 90 https://smartfood-restaurant-api-pd.onrender.com/api/v1/health) && echo "health: $code"
+            [ "$code" = "200" ] && exit 0
+            sleep 10
+          done
+          echo "Backend did not answer with 200 (it may be redeploying)"
