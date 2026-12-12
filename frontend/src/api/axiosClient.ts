@@ -1,7 +1,13 @@
 import axios from "axios"
 import toast from "react-hot-toast"
 
-export const API_BASE_URL: string = import.meta.env.VITE_API_BASE_URL || "http://localhost:4000/api/v1"
+// Hosted backend (Render). Production builds fall back to it, so a host that forgets the
+// VITE_* settings still works instead of calling localhost.
+const HOSTED_BACKEND = "https://smartfood-restaurant-api-pd.onrender.com"
+
+// Production: same-site "/api/v1" (Netlify forwards it to the backend). Development: local backend.
+export const API_BASE_URL: string =
+  import.meta.env.VITE_API_BASE_URL || (import.meta.env.PROD ? "/api/v1" : "http://localhost:4000/api/v1")
 /**
  * Backend origin (no /api/v1), used for uploaded files. Empty when the API is served from the
  * same site (e.g. Netlify proxies /api and /uploads to the backend), so URLs stay same-origin.
@@ -11,7 +17,8 @@ export const BACKEND_ORIGIN: string = API_BASE_URL.replace(/\/api\/v1\/?$/, "")
  * Where the live-update socket connects. Static hosts like Netlify can't proxy WebSockets, so
  * production builds point this straight at the backend (browsers don't apply CORS to WebSockets).
  */
-export const SOCKET_ORIGIN: string = (import.meta.env.VITE_SOCKET_URL as string) || BACKEND_ORIGIN
+export const SOCKET_ORIGIN: string =
+  (import.meta.env.VITE_SOCKET_URL as string) || (import.meta.env.PROD ? HOSTED_BACKEND : BACKEND_ORIGIN)
 
 const axiosClient = axios.create({
   baseURL: API_BASE_URL,
